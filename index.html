@@ -1,0 +1,2249 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WP1 핵심기술 및 벤치마킹 — 종합 대시보드</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0f1117;
+    --card: #1a1d27;
+    --border: #2a2d3a;
+    --text: #e2e4ea;
+    --muted: #8b8fa3;
+    --accent: #6366f1;
+    --accent2: #22d3ee;
+    --green: #22c55e;
+    --yellow: #eab308;
+    --red: #ef4444;
+    --orange: #f97316;
+    --blue: #3b82f6;
+    --purple: #a855f7;
+    --pink: #ec4899;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    font-family: 'Segoe UI', -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding: 20px;
+  }
+  h1 {
+    font-size: 1.6rem;
+    font-weight: 700;
+    margin-bottom: 6px;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .subtitle { color: var(--muted); font-size: 0.85rem; margin-bottom: 24px; }
+
+  /* KPI strip */
+  .kpi-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .kpi-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 16px;
+    text-align: center;
+    transition: all 0.2s;
+  }
+  .kpi-card:hover {
+    border-color: var(--accent);
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(99,102,241,0.15);
+  }
+  .kpi-card .value { font-size: 1.8rem; font-weight: 700; }
+  .kpi-card .label { font-size: 0.75rem; color: var(--muted); margin-top: 4px; }
+
+  /* Tabs */
+  .tab-bar {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+  }
+  .tab-btn {
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    font-size: 0.85rem;
+    padding: 8px 16px;
+    cursor: pointer;
+    border-radius: 6px 6px 0 0;
+    transition: all 0.2s;
+  }
+  .tab-btn:hover { color: var(--text); background: rgba(99,102,241,0.1); }
+  .tab-btn.active { color: var(--accent); background: rgba(99,102,241,0.15); font-weight: 600; }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* Card grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-bottom: 20px; }
+  @media (max-width: 900px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+  }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .card h3 {
+    font-size: 0.9rem;
+    font-weight: 600;
+    margin-bottom: 14px;
+    color: var(--accent2);
+  }
+  .card canvas { width: 100% !important; }
+
+  /* Tables */
+  .tbl-wrap { overflow-x: auto; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.78rem;
+  }
+  th, td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+  }
+  th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
+  tr:hover td { background: rgba(99,102,241,0.06); }
+
+  /* Heatmap */
+  .heatmap { display: grid; gap: 2px; }
+  .hm-cell {
+    border-radius: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    min-height: 28px;
+    padding: 2px 4px;
+  }
+
+  /* Progress bar */
+  .prog-bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 4px; transition: width 0.4s; }
+
+  /* Badge */
+  .badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+  .badge-green { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge-yellow { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .badge-red { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-blue { background: rgba(59,130,246,0.15); color: var(--blue); }
+  .badge-muted { background: rgba(139,143,163,0.15); color: var(--muted); }
+
+  /* Timeline */
+  .timeline-grid {
+    display: grid;
+    grid-template-columns: 80px repeat(6, 1fr);
+    gap: 3px;
+  }
+  .tl-head { font-size: 0.7rem; color: var(--muted); font-weight: 600; padding: 6px; text-align: center; }
+  .tl-label { font-size: 0.72rem; padding: 6px 8px; color: var(--text); display: flex; align-items: center; }
+  .tl-cell {
+    border-radius: 4px;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+  }
+
+  .full-width { grid-column: 1 / -1; }
+
+  /* Tooltip for English terms */
+  .tt {
+    border-bottom: 1px dotted var(--accent2);
+    cursor: help;
+    position: relative;
+  }
+  .tt:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--card);
+    border: 1px solid var(--accent2);
+    color: var(--text);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    white-space: nowrap;
+    z-index: 100;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+
+  /* Story Banner */
+  .story-banner {
+    background: linear-gradient(135deg, rgba(99,102,241,0.08), rgba(34,211,238,0.08));
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px 24px;
+    margin-bottom: 24px;
+  }
+  .story-title { font-size: 0.85rem; font-weight: 700; color: var(--accent2); margin-bottom: 8px; }
+  .story-text { font-size: 0.82rem; color: var(--text); line-height: 1.7; margin-bottom: 16px; }
+  .story-flow { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+  .flow-step {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 0.7rem;
+    text-align: center;
+    min-width: 80px;
+    border: 1px solid var(--border);
+    background: var(--card);
+    color: var(--muted);
+    cursor: pointer;
+    transition: all 0.2s;
+    line-height: 1.4;
+  }
+  .flow-step:hover { border-color: var(--accent); color: var(--text); }
+  .flow-step.done { border-color: var(--green); color: var(--green); background: rgba(34,197,94,0.08); }
+  .flow-step.active { border-color: var(--yellow); color: var(--yellow); background: rgba(234,179,8,0.1); font-weight: 700; }
+  .flow-arrow { color: var(--muted); font-size: 0.8rem; }
+
+  /* Tab storyline */
+  .tab-storyline {
+    padding: 14px 18px;
+    background: rgba(99,102,241,0.05);
+    border: 1px solid rgba(99,102,241,0.15);
+    border-radius: 10px;
+    margin-bottom: 18px;
+    font-size: 0.82rem;
+    line-height: 1.7;
+    color: var(--text);
+  }
+  .tab-storyline strong { color: var(--accent2); }
+  .tab-storyline .step-badge {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 0.7rem;
+    font-weight: 700;
+    margin-right: 6px;
+  }
+  .step-done { background: rgba(34,197,94,0.15); color: var(--green); }
+  .step-now { background: rgba(234,179,8,0.15); color: var(--yellow); }
+  .step-next { background: rgba(99,102,241,0.15); color: var(--accent); }
+
+  /* AI Chat */
+  .chat-fab {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    border: none;
+    color: #fff;
+    font-size: 1.4rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(99,102,241,0.4);
+    z-index: 1000;
+    transition: transform 0.2s;
+  }
+  .chat-fab:hover { transform: scale(1.1); }
+  .chat-panel {
+    display: none;
+    position: fixed;
+    bottom: 88px;
+    right: 24px;
+    width: 420px;
+    max-height: 520px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+    z-index: 1001;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .chat-panel.open { display: flex; }
+  .chat-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--border);
+    font-weight: 700;
+    font-size: 0.85rem;
+    color: var(--accent2);
+  }
+  .chat-body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 14px;
+    max-height: 360px;
+  }
+  .chat-msg {
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 10px;
+    font-size: 0.8rem;
+    line-height: 1.6;
+  }
+  .chat-msg.user {
+    background: rgba(99,102,241,0.15);
+    color: var(--text);
+    margin-left: 40px;
+    border-bottom-right-radius: 4px;
+  }
+  .chat-msg.ai {
+    background: rgba(34,211,238,0.08);
+    color: var(--text);
+    margin-right: 40px;
+    border-bottom-left-radius: 4px;
+  }
+  .chat-input-area {
+    display: flex;
+    gap: 8px;
+    padding: 12px;
+    border-top: 1px solid var(--border);
+  }
+  .chat-input-area input {
+    flex: 1;
+    padding: 8px 12px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 0.82rem;
+    outline: none;
+  }
+  .chat-input-area input:focus { border-color: var(--accent); }
+  .chat-input-area button {
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: var(--accent);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .chat-input-area button:hover { opacity: 0.9; }
+  @media (max-width: 500px) {
+    .chat-panel { width: calc(100vw - 32px); right: 16px; bottom: 80px; }
+  }
+</style>
+</head>
+<body>
+
+<h1>WP1 핵심기술 및 벤치마킹 — 종합 대시보드</h1>
+<p class="subtitle">HMC FF 플랫폼 방향성 도출 프로젝트 &middot; 2026-04-01 기준</p>
+
+<!-- Story Banner -->
+<div class="story-banner">
+  <div class="story-title">WP1 프로젝트 스토리라인 — 체계적 5단계 벤치마킹 파이프라인</div>
+  <div class="story-text">
+    <strong>차량 Feature-Flag 플랫폼</strong> 도입을 위해, Mercedes-Benz·BMW·Tesla를 포함한 글로벌 <strong>29개 기업을 벤치마킹</strong>하고 있습니다.
+    프로젝트는 아래 <strong>5단계 파이프라인</strong>을 순차적으로 거칩니다:
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 0 16px;font-size:0.72rem">
+    <div style="padding:10px;border-radius:8px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3)">
+      <div style="color:var(--green);font-weight:700">Step 1 — Baseline</div>
+      <div style="color:var(--muted);margin-top:4px">내부 현황 파악. HMG의 현재 시스템·조직·프로세스를 기준선으로 기록합니다.</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3)">
+      <div style="color:var(--green);font-weight:700">Step 2 — Comparison Design</div>
+      <div style="color:var(--muted);margin-top:4px">D1~D7 프레임워크(아키텍처·배포·거버넌스·생애주기·안전·수익화·운영모델)로 비교 축을 설계합니다.</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.3)">
+      <div style="color:var(--green);font-weight:700">Step 3 — Desk Research</div>
+      <div style="color:var(--muted);margin-top:4px">29개 기업의 공개 자료·특허·기술 문서를 체계적으로 분석하여 Evidence Pack을 구축합니다.</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:rgba(234,179,8,0.1);border:1px solid rgba(234,179,8,0.3)">
+      <div style="color:var(--yellow);font-weight:700">Step 4 — Field Validation ← 현재</div>
+      <div style="color:var(--muted);margin-top:4px">7개 기업을 현지 방문(Stuttgart·München·Berlin·Oslo·Göteborg)하여 Desk 가설을 검증합니다.</div>
+    </div>
+    <div style="padding:10px;border-radius:8px;background:rgba(99,102,241,0.08);border:1px solid rgba(99,102,241,0.3)">
+      <div style="color:var(--accent);font-weight:700">Step 5 — Direction Pack</div>
+      <div style="color:var(--muted);margin-top:4px">Option A/B/C 평가, Pilot 후보 선정, Quick/Mid/Long 로드맵, KPI 체계를 최종 도출합니다.</div>
+    </div>
+  </div>
+  <div style="font-size:0.78rem;color:var(--muted);margin-bottom:12px">
+    아래 <strong style="color:var(--text)">8개 탭</strong>을 왼쪽→오른쪽 순서로 따라가면 프로젝트 전체 스토리를 파악할 수 있습니다.
+    각 KPI 카드와 탭의 항목들은 <strong style="color:var(--text)">클릭하면 상세 내용으로 연결</strong>됩니다.
+    오른쪽 하단의 <strong style="color:var(--accent2)">무투스봇</strong>을 눌러 궁금한 점을 질문할 수도 있습니다.
+  </div>
+  <div class="story-flow">
+    <span class="flow-step done" onclick="goTab('exec')">1. Executive<br>Overview</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step done" onclick="goTab('pipeline')">2. Pipeline<br>Timeline</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step done" onclick="goTab('comparison')">3. 29개사<br>Comparison</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step active" onclick="goTab('validation')">4. Field<br>Validation</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step" onclick="goTab('option')">5. Option<br>Scoring</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step" onclick="goTab('pilot')">6. Pilot<br>선정</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step" onclick="goTab('roadmap')">7. Roadmap<br>도출</span>
+    <span class="flow-arrow">→</span>
+    <span class="flow-step" onclick="goTab('kpi')">8. KPI<br>Dictionary</span>
+  </div>
+</div>
+
+<!-- KPI Strip -->
+<div class="kpi-strip" id="kpi-strip"></div>
+
+<!-- Tab Navigation -->
+<div class="tab-bar" id="tab-bar"></div>
+
+<!-- AI Agent Chat FAB -->
+<button class="chat-fab" onclick="toggleChat()" title="무투스봇에게 질문하기" style="font-size:0.7rem;line-height:1.1">무투스<br>봇</button>
+<div class="chat-panel" id="chatPanel">
+  <div class="chat-header">
+    <span>무투스봇 — WP1 벤치마킹 어시스턴트</span>
+    <button onclick="toggleChat()" style="background:none;border:none;color:var(--muted);font-size:1.2rem;cursor:pointer">&times;</button>
+  </div>
+  <div class="chat-body" id="chatBody">
+    <div class="chat-msg ai">안녕하세요! 저는 <strong>무투스봇</strong>입니다. WP1 벤치마킹 프로젝트에 대해 무엇이든 물어보세요.<br><br>
+      <strong>이런 질문들을 할 수 있어요:</strong><br>
+      • 이 프로젝트가 뭔가요?<br>
+      • Option C가 왜 가장 높은 점수인가요?<br>
+      • Mercedes-Benz와 BMW 비교해 줘<br>
+      • Feature Flag이 뭐야?<br>
+      • Step 4에서 뭘 하는 거야?<br>
+      • 어떤 기업을 벤치마킹했어?
+    </div>
+  </div>
+  <div class="chat-input-area">
+    <input type="text" id="chatInput" placeholder="질문을 입력하세요..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button onclick="sendChat()">전송</button>
+  </div>
+</div>
+
+<!-- Tab Panels -->
+<div id="panels"></div>
+
+<script>
+// ============================================================
+// DATA (embedded from viz_ready JSON)
+// ============================================================
+const stepProgress = [
+  {Step:1,Objective:"S1 Baseline",TemplateReadiness:1.0,ExecutionProgress:1.0,Status:"Ready",TopRisk:"현황 입력 필드 공란 → Step 5 GAP 신뢰도 저하"},
+  {Step:2,Objective:"S2 Comparison Design",TemplateReadiness:1.0,ExecutionProgress:1.0,Status:"Ready",TopRisk:"D#별 KPI 관점 불명확 → PPT 분산"},
+  {Step:3,Objective:"S3 Desk Research",TemplateReadiness:1.0,ExecutionProgress:1.0,Status:"Ready",TopRisk:"L3 이하 근거 편중 → 설득력 약화"},
+  {Step:4,Objective:"S4 Field Validation",TemplateReadiness:0.971,ExecutionProgress:0.143,Status:"In progress",TopRisk:"현지 질문/근거 태깅 분리 → 메시지 일관성 붕괴"},
+  {Step:5,Objective:"S5 Direction Pack",TemplateReadiness:0.973,ExecutionProgress:0.143,Status:"In progress",TopRisk:"문헌 근거 / HMC assumption 혼재 → 방향성 품질 저하"}
+];
+
+const dimWatch = [
+  {D:"D1",Coverage:21,Depth:6,KPI:"P95 eval latency / cache hit",Msg:"차량·클라우드 평가 위치와 오프라인 경계"},
+  {D:"D2",Coverage:19,Depth:3,KPI:"Rollout success / MTTR",Msg:"Deploy≠Release와 guardrail / abort rule"},
+  {D:"D3",Coverage:12,Depth:6,KPI:"Approval lead time / audit",Msg:"Owner / approval / audit ownership"},
+  {D:"D4",Coverage:6,Depth:3,KPI:"Dead flag ratio / cleanup",Msg:"Catalog / expiry / cleanup discipline"},
+  {D:"D5",Coverage:11,Depth:4,KPI:"FTTI / kill-switch MTTR",Msg:"Safety gate / kill-switch / safe-state"},
+  {D:"D6",Coverage:4,Depth:1,KPI:"FoD activation / audit trace",Msg:"Entitlement / permission / activation"},
+  {D:"D7",Coverage:13,Depth:4,KPI:"Adoption lead time / NPS",Msg:"Platform team / enablement / KPI owner"}
+];
+
+const validationSummary = [
+  {Status:"검증 대기",Count:12},
+  {Status:"Desk only",Count:2},
+  {Status:"확인",Count:0},
+  {Status:"보완",Count:0},
+  {Status:"기각",Count:0}
+];
+
+const optionScoring = [
+  {Criterion:"Safety / control-path fitness",W:0.18,A:2,B:4,C:5},
+  {Criterion:"HMC control ownership",W:0.15,A:2,B:5,C:5},
+  {Criterion:"Vehicle runtime suitability",W:0.14,A:2,B:4,C:5},
+  {Criterion:"Time-to-value",W:0.10,A:5,B:4,C:1},
+  {Criterion:"Integration complexity",W:0.10,A:3,B:3,C:2},
+  {Criterion:"Data residency / security",W:0.08,A:2,B:4,C:5},
+  {Criterion:"Scalability / multi-brand",W:0.07,A:3,B:4,C:5},
+  {Criterion:"Governance / audit",W:0.08,A:4,B:4,C:3},
+  {Criterion:"TCO balance",W:0.05,A:4,B:3,C:1},
+  {Criterion:"Org readiness",W:0.05,A:4,B:3,C:2}
+];
+
+const pilots = [
+  {name:"Feature Catalog + cleanup automation",score:4.65,wave:"Wave 1",kpi:"Trace coverage / dead flag ratio",d:"D4,D7"},
+  {name:"Non-safety personalization + profile gating",score:4.15,wave:"Wave 1",kpi:"Activation success / profile-rule latency",d:"D3,D6,D7"},
+  {name:"FoD entitlement-to-activation flow",score:3.80,wave:"Wave 2",kpi:"Entitlement sync / FoD activation success",d:"D6,D1"},
+  {name:"Regional compliance feature gating",score:3.70,wave:"Wave 1.5",kpi:"Audit retrieval time / override accuracy",d:"D3,D5"},
+  {name:"OTA staged rollout with guardrail",score:3.65,wave:"Wave 2",kpi:"Rollout success / abort response time",d:"D2,D7"},
+  {name:"Supplier SDK conformance gate",score:3.65,wave:"Wave 1.5",kpi:"SDK conformance pass rate",d:"D1,D2,D7"},
+  {name:"Kill-switch ready operational flag",score:3.55,wave:"Wave 2",kpi:"FTTI / safe-state success",d:"D5,D2"}
+];
+
+const roadmap = [
+  {phase:"Quick",task:"RACI/승인 워크플로우 설계",plane:"Governance",period:"2026 Q2-Q4",status:"Not Started"},
+  {phase:"Quick",task:"Feature 용어 표준화",plane:"Governance",period:"2026 Q2-Q4",status:"Not Started"},
+  {phase:"Quick",task:"가드레일 지표 정의",plane:"Quality",period:"2026 H2",status:"Not Started"},
+  {phase:"Quick",task:"FTTI/MTTR 목표 정의",plane:"Vehicle",period:"2026 H2",status:"Not Started"},
+  {phase:"Mid",task:"Control Plane PoC",plane:"Control",period:"2027 H1-H2",status:"Planned"},
+  {phase:"Mid",task:"Vehicle SDK + Edge Proxy PoC",plane:"Vehicle",period:"2027 H2-2028 H1",status:"Planned"},
+  {phase:"Mid",task:"CI/CD + FF 연동 파이프라인",plane:"Quality",period:"2027-2028",status:"Planned"},
+  {phase:"Mid",task:"플랫폼팀 조직 설계",plane:"Governance",period:"2027 H1-H2",status:"Planned"},
+  {phase:"Mid",task:"Safety Rule Engine",plane:"Vehicle",period:"2027 H2-2028 H2",status:"Planned"},
+  {phase:"Long",task:"전사 롤아웃",plane:"전체",period:"2029+",status:"Planned"},
+  {phase:"Long",task:"FoD/Entitlement 연동",plane:"Control",period:"2029+",status:"Planned"},
+  {phase:"Long",task:"자동 Clean-up + 기술부채 KPI",plane:"Governance",period:"2029+",status:"Planned"},
+  {phase:"Long",task:"자동 Progressive + Feedback Loop",plane:"Quality",period:"2029+",status:"Planned"}
+];
+
+const timeline = [
+  {step:"Step 1",weeks:[1,1,0.5,0,0,0]},
+  {step:"Step 2",weeks:[1,1,0,0,0,0]},
+  {step:"Step 3",weeks:[0,1,1,1,0,0]},
+  {step:"Step 4",weeks:[0,0,0,1,1,0]},
+  {step:"Step 5",weeks:[0,0,0,0,1,1]}
+];
+
+const allCompanies = [
+  {co:"Mercedes-Benz Group",role:"Core OEM",cat:"OEM",dims:{D1:"현지",D2:"현지",D3:"현지",D4:"-",D5:"현지",D6:"참고",D7:"현지"},evidence:"현지확인",visit:"Stuttgart",focus:"Safety-Critical FF, 규제 대응, MBOS FF 아키텍처",step5:"안전·규제 대응 기능은 일반 FF가 아니라 승인·증적·지역정책 체계로 설명하는 anchor",applicability:"Direct benchmark"},
+  {co:"MBition",role:"Supporting OEM/SW",cat:"OEM",dims:{D1:"현지",D2:"현지",D3:"현지",D4:"현지",D5:"참고",D6:"-",D7:"현지"},evidence:"현지확인",visit:"Berlin",focus:"Trunk-based+FF, MBUX 개인화, 생애주기 관리",step5:"Deploy/Release 분리와 lifecycle discipline을 조직운영 관점에서 보강",applicability:"Direct benchmark"},
+  {co:"BMW",role:"Core OEM",cat:"OEM",dims:{D1:"현지",D2:"현지",D3:"현지",D4:"-",D5:"현지",D6:"현지",D7:"참고"},evidence:"현지확인",visit:"München",focus:"Vehicle.OS FF, FoD 구독, Safety-Critical",step5:"FoD/Vehicle runtime과 safety 분리를 같은 control flow로 설명하는 anchor",applicability:"Direct benchmark"},
+  {co:"Tesla",role:"Core OEM",cat:"OEM",dims:{D1:"심층",D2:"심층",D3:"심층",D4:"-",D5:"심층",D6:"심층",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"OTA+FF 카나리, Shadow Mode, Fleet 관리, FoD",step5:"Closed-loop rollout, telemetry, kill-switch 메시지의 핵심 benchmark",applicability:"Direct benchmark"},
+  {co:"Volkswagen",role:"Supporting OEM",cat:"OEM",dims:{D1:"심층",D2:"-",D3:"심층",D4:"참고",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"E3 아키텍처 멀티브랜드 FF, 기술부채(Stale Flags)",step5:"멀티브랜드/기술부채 관점의 supporting reference",applicability:"Direct benchmark"},
+  {co:"BYD",role:"A",cat:"OEM",dims:{D1:"심층",D2:"심층",D3:"-",D4:"-",D5:"참고",D6:"-",D7:"-"},evidence:"Desk 심층",visit:null,focus:"대량생산 EV의 OTA/지역별 기능 활성화, 중국 시장 운영 속도",step5:"중국형 대량 OTA / 지역 rollout / 빠른 운영 cadence를 설명하는 core OEM benchmark",applicability:"Direct benchmark"},
+  {co:"Volvo",role:"Supporting OEM",cat:"OEM",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"심층",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"Safety 분리 아키텍처, OTA Lifecycle",step5:"Safety-first OEM의 범위 제한과 승인체계 reference",applicability:"Direct benchmark"},
+  {co:"미국 OEM (Rivian/Ford)",role:"Supporting OEM",cat:"OEM",dims:{D1:"참고",D2:"참고",D3:"-",D4:"-",D5:"참고",D6:"참고",D7:"-"},evidence:"Desk 심층",visit:null,focus:"OTA-FF 연계 단계적 기능 활성화",step5:"staged activation과 backend 연계 supporting reference",applicability:"Direct benchmark"},
+  {co:"Unleash",role:"Core FF Leader",cat:"FF Platform",dims:{D1:"현지",D2:"심층",D3:"현지",D4:"현지",D5:"-",D6:"-",D7:"현지"},evidence:"현지확인",visit:"Oslo",focus:"Edge Proxy, RBAC, OpenFeature, 대규모 확장",step5:"Edge / RBAC / OpenFeature / self-hosted 확장성 관점의 core FF leader",applicability:"Partial transfer"},
+  {co:"FINN.no",role:"Core FF Leader",cat:"FF Platform",dims:{D1:"-",D2:"참고",D3:"현지",D4:"현지",D5:"-",D6:"-",D7:"현지"},evidence:"현지확인",visit:"Oslo",focus:"10년+ FF 운영, Dead-flag 자동 Clean-up, 조직문화",step5:"owner / expiry / cleanup KPI가 왜 핵심인지 설명하는 core FF leader",applicability:"Partial transfer"},
+  {co:"LaunchDarkly",role:"Supporting FF Platform",cat:"FF Platform",dims:{D1:"심층",D2:"심층",D3:"심층",D4:"심층",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"Progressive Delivery, 정밀 타겟팅, 실험 플랫폼",step5:"mature control-plane과 progressive delivery supporting reference",applicability:"Partial transfer"},
+  {co:"Flagsmith",role:"Supporting FF Platform",cat:"FF Platform",dims:{D1:"심층",D2:"-",D3:"심층",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 심층",visit:null,focus:"Self-hosted/Private Cloud FF, RBAC/SSO",step5:"private cloud / SSO / RBAC 요구를 설명하는 deployment option reference",applicability:"Partial transfer"},
+  {co:"ConfigCat",role:"Pattern Reference",cat:"FF Platform",dims:{D1:"참고",D2:"참고",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"경량 FF Control Plane, Kill Switch UX",step5:"경량 control plane의 장단점을 보여주는 pattern-only reference",applicability:"Pattern-only"},
+  {co:"Vector",role:"Automotive Tech Ref",cat:"Automotive Tech",dims:{D1:"현지",D2:"-",D3:"-",D4:"-",D5:"현지",D6:"-",D7:"-"},evidence:"현지확인",visit:"Stuttgart",focus:"AUTOSAR×FF 통합, vFlash OTA, ISO 26262",step5:"AUTOSAR + config distribution + safety conformance reference",applicability:"Direct benchmark"},
+  {co:"Coretura",role:"Automotive Tech Ref",cat:"Automotive Tech",dims:{D1:"현지",D2:"참고",D3:"현지",D4:"-",D5:"현지",D6:"-",D7:"-"},evidence:"현지확인",visit:"Göteborg",focus:"Truck OS FF, 멀티OEM 공용 플랫폼, Safety",step5:"multi-OEM / layered architecture / access segregation reference",applicability:"Direct benchmark"},
+  {co:"AVL",role:"Automotive Tech Ref",cat:"Automotive Tech",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"참고",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"차량 기술 개발 엔지니어링",step5:"system integration / validation chain supporting reference",applicability:"Partial transfer"},
+  {co:"RemotiveLabs",role:"Validation Ref",cat:"Automotive Tech",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"차량 신호 API FF 연동, SDV 시뮬레이션",step5:"vehicle signal/API validation boundary reference",applicability:"Partial transfer"},
+  {co:"LG전자",role:"Domestic Reference",cat:"Domestic/Tech",dims:{D1:"심층",D2:"-",D3:"-",D4:"-",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"webOS FF 통합, Pullpiri/PICCOLO",step5:"내재화/플랫폼 운영 방식의 국내 reference",applicability:"Partial transfer"},
+  {co:"Kakao",role:"Pattern Reference",cat:"Domestic/Tech",dims:{D1:"-",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"카나리 1%→5%→10%, Kill Switch, 트래픽 제어",step5:"카나리 ladder와 kill-switch 운영 pattern reference",applicability:"Pattern-only"},
+  {co:"Netflix",role:"Pattern Reference",cat:"Tech Giant",dims:{D1:"심층",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 심층",visit:null,focus:"Archaius MSA FF, Chaos Engineering, XP A/B",step5:"config/runtime experimentation pattern reference",applicability:"Pattern-only"},
+  {co:"Spotify",role:"Experiment Ref",cat:"Tech Giant",dims:{D1:"-",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"실험 파이프라인, multi-variant flag, guardrail rollback",step5:"multi-variant / guardrail experiment reference",applicability:"Pattern-only"},
+  {co:"GitLab",role:"Governance Ref",cat:"DevOps/Platform",dims:{D1:"-",D2:"심층",D3:"심층",D4:"심층",D5:"-",D6:"-",D7:"-"},evidence:"Desk 심층",visit:null,focus:"사내 구축형 FF, owner/short-lived flag, 거버넌스",step5:"short-lived flag / owner governance reference",applicability:"Partial transfer"},
+  {co:"Harness",role:"Delivery Ref",cat:"DevOps/Platform",dims:{D1:"-",D2:"심층",D3:"심층",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 심층",visit:null,focus:"배포 검증/승인/rollout/실험 통합 delivery",step5:"approval-verification-rollout 연결 reference",applicability:"Partial transfer"},
+  {co:"Klarna",role:"Regulated Ref",cat:"Regulated",dims:{D1:"-",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"규제 환경 국가별 롤아웃, Kill Switch",step5:"country rollout / compliance gate reference",applicability:"Pattern-only"},
+  {co:"Delivery Hero",role:"Pattern Ref",cat:"Tech Giant",dims:{D1:"-",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"심층"},evidence:"Desk 심층",visit:null,focus:"Fun With Flags 자체 플랫폼, 세그먼트 실험",step5:"self-built platform 운영모델 reference",applicability:"Pattern-only"},
+  {co:"Visa",role:"Regulated Ref",cat:"Regulated",dims:{D1:"-",D2:"심층",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"금융 안정성 점진배포, Feature Gating",step5:"reliability-first gating reference",applicability:"Pattern-only"},
+  {co:"이클립스 재단 유럽",role:"Ecosystem Ref",cat:"Ecosystem",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"-",D6:"-",D7:"참고"},evidence:"Desk 참고",visit:null,focus:"SDV 오픈 생태계 거버넌스",step5:"공통 언어 / 참조구조 확보용 ecosystem reference",applicability:"Partial transfer"},
+  {co:"FEV.io",role:"Ecosystem Ref",cat:"Ecosystem",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"참고",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"클라우드 시스템 엔지니어링",step5:"system engineering 기반 risk model supporting reference",applicability:"Partial transfer"},
+  {co:"Dynatrace",role:"Observability Ref",cat:"DevOps/Platform",dims:{D1:"참고",D2:"-",D3:"-",D4:"-",D5:"-",D6:"-",D7:"-"},evidence:"Desk 참고",visit:null,focus:"IT 플랫폼 관측성",step5:"feature-level telemetry / anomaly guardrail reference",applicability:"Partial transfer"}
+];
+
+// Company detail data: briefs, validation topics, interview questions
+const companyDetails = {
+  "Mercedes-Benz Group": {
+    baseline: [
+      {theme:"MB.OS domain split",understanding:"MB.OS는 4-domain chip-to-cloud 구조 위에서 feature activation을 운영하며 safety-critical domain은 일반 comfort path보다 보수적으로 다룬다.",why:"도메인별로 flag/entitlement scope를 분리해 설계해야 한다."},
+      {theme:"Safety-gated activation",understanding:"DRIVE PILOT 등 safety-critical 기능은 규제 승인과 사전 검증을 전제로 활성화된다. 공개자료는 strong하지만 내부 sign-off swimlane은 비공개다.",why:"Safety feature용 별도 release/approval 경로가 필요하다."},
+      {theme:"Regional override",understanding:"중국·EU·미국 등 지역별 파트너, parameter, 릴리즈 레벨, FROP/portal/EPDM 신호가 확인된다.",why:"지역 정책 오버라이드 레이어를 별도 governance plane으로 설명해야 한다."},
+      {theme:"Conditional install gating",understanding:"특허 기반으로 중앙 제공 → 차량 버퍼링 → 상태 체크 → 사용자 확인 → 설치의 6단계 흐름이 정의된다.",why:"delivery / install / activation을 별도 단계로 나눠 설명할 수 있다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Safety sign-off workflow",why:"내부 승인 단계, 승인 주체, 핵심 산출물(safety case, homologation, release note) 확인",evidence:"단계별 owner와 artifact가 적힌 swimlane 또는 설명"},
+      {priority:"P1",topic:"Rollback / staged rollout",why:"A/B, delta rollback, canary 비율, kill-switch authority 확인",evidence:"rollback architecture, stop rule, exception authority"},
+      {priority:"P1",topic:"Audit retention / R156",why:"log 보존 기간, 보존 시스템, 제출 흐름, RxSWIN 관리 확인",evidence:"retention policy, evidence system, audit trail 설명"},
+      {priority:"P1",topic:"Regional parameter implementation",why:"config file / runtime parameter / build variant 중 실제 구현 방식 확인",evidence:"portal/EPDM/FROP와 연결된 구현 방식"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / ownership",q:"오늘 discussion scope를 MB.OS feature activation, OTA governance, regional compliance 중심으로 잡아도 될까요?"},
+      {p:"P1",dim:"D5",topic:"Safety sign-off workflow",q:"ADAS 또는 safety-critical 기능이 OTA 승인까지 가려면 어떤 단계를 거치고, 각 단계의 승인 주체와 핵심 산출 문서는 무엇입니까?"},
+      {p:"P1",dim:"D2/D5",topic:"Rollback / staged rollout",q:"OTA 실패나 현장 이슈가 있을 때 rollback은 어떻게 구현됩니까? staged rollout과 kill-switch는 어떤 기준으로 운영합니까?"},
+      {p:"P1",dim:"D5",topic:"Audit retention / R156",q:"OTA 이벤트의 audit log는 어떤 형태로 얼마 동안 보존됩니까? UNECE R156 SUMS 증빙은 어느 시스템에서 관리합니까?"},
+      {p:"P1",dim:"D3",topic:"Regional parameter",q:"China-specific features or parameters 같은 지역별 기능 분기는 기술적으로 어떻게 구현됩니까?"},
+      {p:"P2",dim:"D3",topic:"RBAC / emergency authority",q:"Feature policy를 변경할 수 있는 역할과 권한 수준은 어떻게 정의됩니까? 긴급 hotfix나 kill-switch 상황에서는 승인 경로가 어떻게 단축됩니까?"}
+    ]
+  },
+  "BMW": {
+    baseline: [
+      {theme:"Entitlement object",understanding:"BMW는 store → entitlement → vehicle activation → revocation 흐름이 강하게 확인되는 OEM이다.",why:"HMG FoD 관리 테이블의 객체 모델 설계에 direct benchmark다."},
+      {theme:"Eligibility gating",understanding:"VIN↔BMW ID, HW/SW capability, market/legal condition이 eligibility를 함께 결정한다.",why:"차종·사양·지역 rule을 하나의 matrix로 묶어야 한다."},
+      {theme:"Staged rollout ladder",understanding:"only-next-upgrade, app cohort, 독일→타 시장, dealer-first → OTA lagging 패턴이 확인된다.",why:"HMG rollout governance와 stop rule 설계에 바로 연결된다."},
+      {theme:"FoD boundary pivot",understanding:"heated seat 실패 이후 software-intensive 기능 중심으로 FoD boundary를 재정의하고 있다.",why:"어떤 기능을 monetization 대상으로 볼지 product rule이 중요하다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"SKU-level state machine",why:"trial → paid → expiring → expired → revoked 등 상태 전이 확인",evidence:"state machine or state list"},
+      {priority:"P1",topic:"ADAS FoD safety qualification",why:"ADAS 기능 on/off 시 safety case, type approval, approval owner 확인",evidence:"additional safety path, artifact, role"},
+      {priority:"P1",topic:"Offline entitlement / grace period",why:"오프라인 상태에서 TTL, grace period, 주행 중 비활성화 정책 확인",evidence:"TTL value, grace rule, safe-state policy"},
+      {priority:"P1",topic:"Rollout go / no-go metrics",why:"dealer release → OTA release 전환 시 KPI와 threshold 확인",evidence:"phase gate criteria, authority"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / role alignment",q:"오늘 discussion scope를 Vehicle.OS runtime, ConnectedDrive entitlement, safety rollout 중심으로 잡아도 될까요?"},
+      {p:"P1",dim:"D6",topic:"Entitlement state machine",q:"ConnectedDrive Upgrade의 개별 SKU에 대해 entitlement 상태 전이는 어떻게 설계되어 있습니까?"},
+      {p:"P1",dim:"D5",topic:"ADAS FoD safety qualification",q:"ADAS 기능이 구독 기반으로 on/off 될 때 safety case는 어떻게 처리합니까?"},
+      {p:"P1",dim:"D2/D6",topic:"Offline entitlement / grace period",q:"차량이 오프라인 상태에서 구독 만료가 오면 기능은 즉시 비활성화됩니까? TTL과 grace period는 어떻게 됩니까?"},
+      {p:"P1",dim:"D2",topic:"Rollout go / no-go metrics",q:"각 rollout phase를 진행하거나 중단할 때 어떤 go/no-go KPI를 보십니까?"},
+      {p:"P2",dim:"D1",topic:"Vehicle-level feature flag",q:"BMW는 차량 fleet 수준에서 feature flag 기반 cohort 제어 또는 A/B testing을 실제로 사용합니까?"}
+    ]
+  },
+  "Vector": {
+    baseline: [
+      {theme:"Classic boundary",understanding:"AUTOSAR Classic은 Post-Build Loadable refresh 또는 BswM mode 전환 정도만 가능해 runtime FF에는 구조적 한계가 있다.",why:"Classic ECU는 flash-time / build-time config 쪽 reference로 다뤄야 한다."},
+      {theme:"Adaptive anchor",understanding:"Adaptive는 UCM, Function Group State, JSON manifest를 통해 프로세스 수준 활성화/비활성화가 가능하다.",why:"HMG HPC 쪽 runtime control과 process-level activation에 직접 매핑 가능하다."},
+      {theme:"vFlash package unit",understanding:"vFlashPack과 OTA stack은 configuration artifact를 만들어 전달하는 distribution path를 잘 보여준다.",why:"HMG도 config package unit과 delivery unit을 분리 설계할 수 있다."},
+      {theme:"Safety gate",understanding:"MICROSAR Safe, Flash Bootloader, Safety Manual, FFI 분석이 구성 변경의 guardrail을 형성한다.",why:"config change가 safety path에 들어갈 때 impact analysis 체계가 필요하다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Post-Build practical limit",why:"PBL의 실용적 크기 제한, 배포 시간, 실제 OEM 사용 사례 확인",evidence:"KB/MB 범위, time, OEM example"},
+      {priority:"P1",topic:"Update Orchestrator customization",why:"MICROSAR Connect의 policy 표현력과 OEM BSW 공존 사례 확인",evidence:"지원 파라미터 목록, 통합 사례"},
+      {priority:"P1",topic:"SDV Cloud roadmap",why:"vConnect → SDV Cloud 전환 계획, config-only update 가능 여부 확인",evidence:"migration timeline, feature support"},
+      {priority:"P1",topic:"Safety impact analysis",why:"구성 변경이 safety function에 미치는 FFI / safety case 영향 분석 절차 확인",evidence:"manual section, checklist, category"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / system boundary",q:"오늘은 AUTOSAR Classic/Adaptive에서의 configuration distribution, vFlash OTA, safety boundary 중심으로 질문드려도 될까요?"},
+      {p:"P1",dim:"D1",topic:"Post-Build practical limit",q:"Post-Build Loadable 구성 섹션의 실용적 크기 제한은 어느 정도입니까? Classic ECU에서 PBL 업데이트 배포에 일반적으로 얼마나 걸립니까?"},
+      {p:"P1",dim:"D1/D5",topic:"Update Orchestrator customization",q:"MICROSAR Connect Update Orchestrator는 OEM 정책을 어디까지 커스터마이즈할 수 있습니까?"},
+      {p:"P1",dim:"D2",topic:"SDV Cloud roadmap",q:"SDV Cloud Updater와 기존 vConnect의 관계는 무엇입니까? config-only update를 firmware 변경 없이 지원합니까?"},
+      {p:"P1",dim:"D5",topic:"Safety impact analysis",q:"Post-Build 또는 OTA를 통한 구성 변경이 안전 관련 기능에 영향을 줄 때 어떤 impact analysis를 권장합니까?"},
+      {p:"P2",dim:"Applicability",topic:"HMG prerequisite",q:"HMG가 Vector stack을 distribution / verification infrastructure로만 쓰고 evaluator·registry는 자체 구축한다면 가장 먼저 고정해야 할 boundary는 무엇입니까?"}
+    ]
+  },
+  "MBition": {
+    baseline: [
+      {theme:"Implicit deploy / release split",understanding:"FoD, OTA gating, containerized microservices, region-specific parameters가 합쳐져 사실상 deploy와 release를 분리하는 운영모델을 만든다.",why:"HMG는 explicit FF platform이 없어도 architecture-driven separation 패턴을 참고할 수 있다."},
+      {theme:"SoftwareFactory",understanding:"Foundations / Development / Quality & Testing / Measuring value stream과 self-service CI/CD가 강하게 드러난다.",why:"enablement operating model을 설계할 때 조직 구조도 함께 봐야 한다."},
+      {theme:"3-axis rollout",understanding:"세대 × 모델 × 지역의 3축 phased rollout과 FROP/portal/EPDM 신호가 확인된다.",why:"rollout rule과 approval owner를 분리해서 볼 수 있다."},
+      {theme:"Lifecycle / cleanup gap",understanding:"lifecycle, stale flag cleanup, RBAC 디테일은 공개자료에 거의 없다.",why:"이번 미팅은 lifecycle discipline을 직접 닫는 핵심 인터뷰다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Deploy vs release intentionality",why:"정말로 deploy와 release를 의도적으로 분리하는지, 어떤 시스템이 그 역할을 하는지 확인",evidence:"yes/no + tool / process name"},
+      {priority:"P1",topic:"Lifecycle / stale cleanup",why:"owner, expiry, cleanup cadence, stale artifact 처리 규칙 확인",evidence:"policy, owner, cleanup cadence"},
+      {priority:"P1",topic:"Regional approval / FROP",why:"지역별 activation 승인 단계와 portal/EPDM/FROP 실무 흐름 확인",evidence:"approval steps, role, tool"},
+      {priority:"P1",topic:"Rollback / observability guardrail",why:"canary, percentage rollout, rollback automation, KPI dashboard 확인",evidence:"guardrail metric, dashboard, stop rule"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / platform ownership",q:"오늘은 deploy/release separation, personalization approval, lifecycle, enablement를 중심으로 질문드리고 싶습니다."},
+      {p:"P1",dim:"D2",topic:"Deploy vs release intentionality",q:"software deployment와 feature release를 의도적으로 분리하는 정책이 있습니까? 있다면 어떤 도구나 시스템이 그 분리를 담당합니까?"},
+      {p:"P1",dim:"D4",topic:"Lifecycle / cleanup policy",q:"feature flag, configuration variant, software parameter의 lifecycle 정책이 있습니까? owner·expiry·cleanup rule은 어떻게 됩니까?"},
+      {p:"P1",dim:"D3",topic:"Regional approval workflow",q:"중국, 미국, 유럽 등 지역별로 기능을 활성화할 때 승인 프로세스는 어떻게 다릅니까?"},
+      {p:"P1",dim:"D2/D5",topic:"Rollback / observability guardrails",q:"rollout 실패 시 rollback은 어떤 방식으로 작동합니까? canary나 percentage rollout을 운영합니까?"},
+      {p:"P2",dim:"Applicability",topic:"HMG prerequisite",q:"HMG가 MBition과 유사한 operating model을 도입한다면 가장 먼저 정비해야 할 것은 무엇이라고 보십니까?"}
+    ]
+  },
+  "Coretura": {
+    baseline: [
+      {theme:"Shared core vs differentiation",understanding:"공용 developer platform / PaaS 위에 OEM differentiating layer를 얹는 구조가 공식 메시지로 반복된다.",why:"멀티브랜드 shared core / brand-specific rule 구조에 직접 참고 가능하다."},
+      {theme:"Mixed-criticality stack",understanding:"Hypervisor 위에 Linux / Android / AUTOSAR Classic / Adaptive가 공존하는 신호가 강하다.",why:"safety-critical path와 자유로운 service path의 FF 적용 경계를 설계하는 데 유용하다."},
+      {theme:"Safety / cyber governance",understanding:"ISO 26262 / 21434 정렬, Git-traceability, CI/CD style safety artifact 거버넌스가 포착된다.",why:"Quality / Governance Plane을 함께 설계해야 한다."},
+      {theme:"Tenant isolation gap",understanding:"runtime 멀티-테넌시의 구체적 기술 구현은 아직 미공개다.",why:"이번 인터뷰는 tenancy와 rollout governance를 직접 닫는 데 목적이 있다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Layer boundary diagram",why:"어디까지가 Coretura core이고 어디부터 OEM 영역인지 시각적 boundary 확인",evidence:"layer/API diagram or verbal map"},
+      {priority:"P1",topic:"Tenant isolation",why:"OEM별 signing key, repo, pipeline, rollout channel 분리 구조 확인",evidence:"isolation mechanism, ownership split"},
+      {priority:"P1",topic:"ASIL mapping / runtime change rule",why:"각 파티션의 ASIL과 safety-critical 파티션에서 runtime change 허용 여부 확인",evidence:"ASIL map, allowed changes, constraints"},
+      {priority:"P1",topic:"SUMS / rollback governance",why:"Multi-OEM 환경에서 R156 frame과 rollback responsibility를 어떻게 나누는지 확인",evidence:"shared vs OEM-owned SUMS frame"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / platform ownership",q:"오늘은 multi-OEM layer split, tenant isolation, safety governance를 중심으로 여쭙고 싶습니다."},
+      {p:"P1",dim:"D1/D3",topic:"Layer boundary",q:"non-differentiating core와 OEM differentiating layer의 경계는 구체적으로 어느 software layer 또는 API에서 그어집니까?"},
+      {p:"P1",dim:"D3",topic:"Tenant isolation / rollout governance",q:"OEM-A가 자사 차량에 기능을 OTA 배포할 때 공유 플랫폼에 영향을 주지 않음을 어떻게 보장합니까?"},
+      {p:"P1",dim:"D5",topic:"Mixed-criticality / ASIL",q:"mixed-criticality 환경에서 AUTOSAR Classic, Adaptive, Linux, Android 파티션의 ASIL 매핑은 어떻게 설계되어 있습니까?"},
+      {p:"P1",dim:"D5",topic:"SUMS / rollback governance",q:"UNECE R156 SUMS 관점에서 update campaign 승인 체계, rollback 정책, safety case 영향 관리는 어떻게 운영합니까?"},
+      {p:"P2",dim:"Applicability",topic:"HMG prerequisite",q:"HMG가 shared core + brand-specific differentiation model을 설계한다면 가장 먼저 고정해야 하는 것은 무엇이라고 보십니까?"}
+    ]
+  },
+  "FINN.no": {
+    baseline: [
+      {theme:"Deploy vs release decoupling",understanding:"FINN은 feature toggles와 dark launching을 통해 배포와 사용자 release를 분리하는 사고방식을 오래 강조해 왔다.",why:"HMG operating model에도 deploy/release separation의 문화적 이유를 설명하는 데 유용하다."},
+      {theme:"Short-lived flags",understanding:"FINN은 feature toggles가 추가되는 순간 technical debt가 되므로 목적을 다하면 제거해야 한다고 강하게 말한다.",why:"cleanup discipline을 optional best practice가 아니라 운영 규율로 설계해야 한다."},
+      {theme:"Graceful failure",understanding:"dark launch / fail gracefully / local responsibility 관점이 강하다.",why:"availability-first와 safe fallback 설계의 원리로 활용 가능하다."},
+      {theme:"Automation gap",understanding:"owner, expiry, cleanup SLA, KPI가 실제로 어떤 강제력으로 돌아가는지는 공개자료로 충분하지 않다.",why:"이번 미팅은 lifecycle discipline의 운영 메커니즘을 검증하는 데 집중해야 한다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Cleanup trigger and SLA",why:"cleanup이 언제 발동되는지, owner가 expiry를 넘겼을 때 어떤 알림/SLA가 걸리는지 확인",evidence:"trigger, alert cadence, SLA"},
+      {priority:"P1",topic:"Owner / expiry enforcement",why:"owner와 expiry가 권고인지 mandatory인지, ship gate와 연결되는지 확인",evidence:"mandatory fields, gate linkage"},
+      {priority:"P1",topic:"Lifecycle KPI ownership",why:"dead flag ratio, expiry breach, cleanup lead time 등 KPI와 review cadence 확인",evidence:"KPI list, review owner"},
+      {priority:"P2",topic:"Exceptions / onboarding",why:"장기 flag나 runtime config 예외 처리와 team enablement 방식 확인",evidence:"exception criteria, onboarding rule"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / operating context",q:"오늘은 lifecycle discipline, cleanup automation, 조직 enablement를 중심으로 여쭙고 싶습니다."},
+      {p:"P1",dim:"D4",topic:"Cleanup trigger and SLA",q:"cleanup automation은 어떤 trigger로 동작합니까? owner가 expiry를 넘겼을 때 어떤 알림과 SLA가 적용됩니까?"},
+      {p:"P1",dim:"D4",topic:"Owner / expiry enforcement",q:"owner와 expiry는 권고입니까, 아니면 반드시 채워야 하는 강제 필드입니까?"},
+      {p:"P1",dim:"D4/D7",topic:"Lifecycle KPI ownership",q:"dead flag ratio, expiry breach, cleanup lead time 같은 lifecycle KPI를 보십니까? 누가 review합니까?"},
+      {p:"P2",dim:"D4",topic:"Exceptions / permanent config",q:"지우지 못한 flag나 장기적으로 남는 runtime config는 어떤 기준으로 예외 처리합니까?"},
+      {p:"P2",dim:"Applicability",topic:"HMG prerequisite",q:"HMG가 대규모 feature flag 운영을 도입한다면 초기에 반드시 심어야 할 규율 한두 가지는 무엇이라고 보십니까?"}
+    ]
+  },
+  "Unleash": {
+    baseline: [
+      {theme:"Edge as low-latency layer",understanding:"Edge는 SDK와 Unleash API 사이의 lightweight caching layer이며 streaming과 local availability를 강조한다.",why:"vehicle-like / factory-like edge 환경에서 control plane을 가까이 두는 패턴의 reference다."},
+      {theme:"Offline / cache / persistence",understanding:"Edge는 Edge mode와 Offline mode를 구분하고 local file / backup / Redis / polling / streaming 구성을 제공한다.",why:"오프라인 bootstrap과 last-known-state 전략을 어떻게 둘지 HMG 논의에 직접 연결된다."},
+      {theme:"RBAC + change requests",understanding:"Root/project/environment 수준 권한과 custom project role, approve/apply/skip change request 구조가 강하다.",why:"HMG도 environment별 권한과 emergency skip 권한을 분리해야 한다."},
+      {theme:"Best-practice system thinking",understanding:"short-lived flags, local evaluation, availability over consistency, evaluate close to the user 원칙이 명시적이다.",why:"HMG control plane 기준 원칙을 잡는 데 유용하다."}
+    ],
+    validate: [
+      {priority:"P1",topic:"Edge TTL / invalidation / fallback",why:"현장 고객에서 cache TTL, invalidation, last-known-state, outage handling이 어떻게 운영되는지 확인",evidence:"cache / fallback rule, practical limit"},
+      {priority:"P1",topic:"Scope token boundary",why:"project / environment scope, token filtering, out-of-scope 요청 처리 확인",evidence:"scope enforcement model"},
+      {priority:"P1",topic:"Offline applicability",why:"offline mode가 실제 production-like edge / air-gapped 환경에서 어디까지 쓰이는지 확인",evidence:"real use case, caveat"},
+      {priority:"P1",topic:"RBAC / emergency skip / audit",why:"custom role, environment permission, change request skip의 운영 사례 확인",evidence:"role matrix, exception path, audit evidence"}
+    ],
+    questions: [
+      {p:"P2",dim:"Scope",topic:"Scope / customer pattern",q:"오늘은 Edge architecture, RBAC/change requests, OpenFeature boundary를 중심으로 질문드리고 싶습니다."},
+      {p:"P1",dim:"D1",topic:"Edge latency / cache / fallback",q:"실제 고객 환경에서 Edge의 cache TTL, invalidation, fallback은 어떻게 운영됩니까?"},
+      {p:"P1",dim:"D1/D3",topic:"Policy sync / scope tokens",q:"startup token이 project와 environment scope를 어떻게 제한합니까? 범위를 벗어난 요청은 어떻게 처리됩니까?"},
+      {p:"P1",dim:"D1",topic:"Offline / air-gapped applicability",q:"offline mode는 실제로 air-gapped 또는 highly intermittent 환경에서 production-like하게 쓰이는 사례가 있습니까?"},
+      {p:"P1",dim:"D3",topic:"RBAC / custom roles / emergency skip",q:"custom project role과 environment-level permissions는 enterprise 고객에서 어떤 role matrix로 자주 설계됩니까?"},
+      {p:"P2",dim:"Applicability",topic:"OpenFeature / HMG prerequisite",q:"HMG가 OpenFeature로 vendor-neutral SDK layer를 깔고 control plane은 Unleash와 유사한 패턴으로 설계하려 한다면 가장 먼저 정의해야 할 boundary는 무엇입니까?"}
+    ]
+  }
+};
+
+// Full research pack data from 00_Company_Introduction
+const researchPacks = {
+  "Mercedes-Benz Group": {
+    summary: "MB.OS 4도메인 chip-to-cloud 아키텍처 위에서 safety-gated entitlement model을 채택. 전통적 feature flag 대신 규제·안전 거버넌스와 기능 제어를 결합. 지역별 기능 활성화는 아키텍처 수준의 일급 원칙으로 설계. OTA 200만 대 이상 동시 배포 규모 운영.",
+    dimensions: {
+      D1: ["MB.OS는 80+ ECU를 4도메인 컴퓨터로 통합, QNX/Linux/AUTOSAR 멀티-OS를 QNX Hypervisor 위에서 운영","Vector와 공동개발한 AUTOSAR Adaptive/Classic 미들웨어로 하드웨어 추상화","vTesting 플랫폼: SIL-HIL 95% 상관성, everything as code, CI/CD API 자동 push"],
+      D2: ["3축 phased rollout: MBUX 세대 × 모델 × 지역(중국→미국→유럽) 타겟팅","MBUX 2.6: 200만+대, MBUX 3.3: 70만+대, ChatGPT 음성비서: 300만대 단계적 배포","백엔드 silent 배포 + 고객 대면 opt-in 승인 이원화"],
+      D3: ["DRIVE PILOT L3: KBA/NHTSA/CA DMV 규제 기관 승인이 OTA 배포 선행 게이트","학제적 팀(기술/법무/윤리/인증/안전)이 교통법규를 소프트웨어로 변환","UNECE R155/R156 SUMS 인증 필수, ISO 26262 도메인별 ASIL 등급 차등 적용"],
+      D5: ["Safety-gated entitlement: FoD로 차량 출하 시 기능 사전 탑재(비활성화) → Mercedes me ID/VIN/시장 기반 활성화","특허 DE102023001418B4: 6단계 OTA 설치 게이팅(중앙전송→버퍼링→상태수집→사용자확인→조건충족→설치)","지역별 파트너 분리: 중국(Momenta), EU/US(NVIDIA DRIVE AV)"]
+    },
+    architecture: ["4-Domain Chip-to-Cloud: Vehicle Plane(4도메인) + Control Plane(MBIC) + Gateway(Connectivity Module)","Dual-SoC: NVIDIA Orin(AD) + Qualcomm Snapdragon(Cockpit) 벤더 종속 회피","Electric Software Hub: 70,000㎡, 1,100 전문가, 19개 부서","MBition: ~1,000명(Berlin+Sofia), 인포테인먼트/MBUX/CI/CD 전담"],
+    safety: ["Safety-gated Entitlement: 사전 검증 기능을 조건부 활성화(전통 FF 아님)","규제 승인 게이팅: KBA/NHTSA/CA DMV 형식승인 선행","DRIVE PILOT L3: 속도 증가(60→95km/h) KBA 승인 후 OTA, 고객 교육 영상 시청 후 활성화","ASPICE L2/L3 Tier1 의무, HIS 창립 멤버"],
+    metrics: {"K8s 클러스터":"~1,000개","SW 엔지니어":"3,000+명","연간 투자":"€2B+","MB.OS 도메인":"4개","ECU 통합":"80+개","MB.OS 적용":"2025년 CLA/GLC 최초"},
+    hmgImplications: ["도메인별 ASIL 등급 차등 거버넌스: feature flag 승인 경로 차등화 필요","규제 기관 승인→OTA 배포→고객 교육→기능 활성화 4단계 시퀀스를 한국 규제(국토부/KATRI)에 매핑","vTesting + CI/CD 통합: shift-left 검증 전략의 직접적 벤치마크","지역별 FROP + MBOS portal 체계를 Governance Plane에 참조","Safety-gated vs Fast Experimentation 하이브리드 아키텍처 설계 필요"]
+  },
+  "BMW": {
+    summary: "23M+ 커넥티드 차량에서 activation token/certificate 기반 FoD 운영. 1,300+ 마이크로서비스, 듀얼 클라우드(AWS+Azure). Neue Klasse 4-Superbrain + Shared Service Layer. Heated seat 실패→SW-intensive 기능으로 FoD 재정의.",
+    dimensions: {
+      D1: ["Neue Klasse 4-Superbrain + QNX RTOS(safety) + AOSP(infotainment) + Shared Service Layer 분리","Zonal 와이어링 하니스(4존): 배선 600m 감소, 무게 30% 절감","Shared Service Layer: OTA, feature activation, cybersecurity 통합 미들웨어"],
+      D2: ["Activation token 전송→차량 자동 활성화→만료/취소 시 certificate 삭제 라이프사이클","VIN↔BMW ID 매핑: HW option, SW version, market law, T&C 다차원 게이팅","3층 rollout 게이팅: version graph(only-next-upgrade) + channel(app→vehicle) + region(dealer-first)"],
+      D5: ["1,300+ 마이크로서비스 듀얼 클라우드: AWS 375+ EKS(12B req/day) + Azure AKS(450M req/day)","Feature flag(use_karpenter) 인프라 마이그레이션 제어에 실제 운용","VIN-based(차량) vs BMW ID-based(사용자) 듀얼 스코프 데이터 거버넌스"],
+      D6: ["Heated seat 구독 실패(2022)→철수(2023)→SW-intensive 기능으로 재정의(2026 iX3)","CodeCraft: 75,000 vCPU, 200,000 builds/day, 10,000+ 사용자","Zuul-CI speculative merge: SW 변경→릴리스 days→hours 단축"]
+    },
+    architecture: ["4-Superbrain: Infotainment/AD/Driving Dynamics/Core Functions 격리, 20x 컴퓨팅 파워","듀얼 클라우드: AWS(차량 connectivity, 12B req/day) + Azure(모바일 앱, 450M req/day)","mTLS+OAuth+session 기반 다층 API 인증","Version graph gating + channel gating + region gating 3단계 롤아웃"],
+    safety: ["QNX RTOS + Hypervisor: safety-critical/infotainment 격리","mTLS certificate 라이프사이클: activation→enablement→expiry→deletion","UNECE R156: update ID, configuration documentation, RXSWIN audit trail","HW feature 구독 금지, SW-intensive feature만 구독 허용 명시 정책"],
+    metrics: {"커넥티드 차량":"23M+","마이크로서비스":"1,300+","EKS 클러스터":"375+","일일 AWS 요청":"12B","일일 빌드":"200,000","코드 라인":"500M+","DevOps 팀":"450+명","데이터 보존":"7일~10년"},
+    hmgImplications: ["ConnectedDrive Store + VIN↔ID 매핑 패턴을 FoD 관리 테이블에 적용","3층 staged rollout gating 도입: version graph + channel + region","HW feature 구독 금지 정책: heated seat 실패 교훈 반영","Zuul-CI 스타일 자동 품질 게이트로 릴리스 사이클 단축","Offline 구독 만료 시 grace period/TTL 정책 설계 필수"]
+  },
+  "MBition": {
+    summary: "Mercedes-Benz 산하 SW 전문회사. 명시적 FF 없으나 MB.OS + MBIC 클라우드 + containerized microservices + FoD + 지역별 규제 게이팅의 결합이 '아키텍처에 의한 암묵적 deploy/release 분리' 모델을 구성.",
+    dimensions: {
+      D2: ["3축 phased rollout: MBUX generation × model-series × market 기반 타겟팅","MBUX 2.6: 200만+대, ChatGPT 음성비서: 최종 300만대 단계적 배포","Jenkins(Pipeliner)+GitLab CI+AWS 기반 CI/CD backbone"],
+      D3: ["MB.OS: 4도메인×4레이어 + 5개 HW base-layer cluster","MBIC(Mercedes-Benz Intelligent Cloud): 프레임워크·기능·프로세스·가이드라인","지역별 'where permitted' + China-specific + FROP 게이팅"],
+      D7: ["Digital Extras: HW 사전설치 + SW 잠금/해제(Acceleration $60/월~$2,950 lifetime)","2022년 €10억+, 2025년 €20억+ 목표, 2030년 high single-digit billion €","2025년부터 MB.CONNECT/MB.CHARGE/MB.DRIVE 3개 번들 재편"]
+    },
+    architecture: ["SoftwareFactory 4 Value Stream: Foundations/Development/Quality·Testing/Measuring","Containerized microservices로 시스템 critical 모듈 격리 및 자동 rollback","NVIDIA DRIVE AV dual-stack(primary+fail-safe)","Grafana dashboards 실시간 관측·regression 감지"],
+    safety: ["Governance: '아키텍처에 의한 암묵적 분리'(명시적 FF platform 없음)","운영 문화: 'You build it you run it', 24/7 self-service CI/CD","Service Activation Platform: 글로벌 시장별 feature activation/lifecycle 관리","Ivan Efimov(MBition) LinkedIn에 'Introduced feature flagging' 기록 외 공개 부재"],
+    metrics: {"SoftwareFactory 개발자":"20,000+ (글로벌)","MBition 직원":"~1,000명","Digital Extras 2022":"€10억+","Digital Extras 2025 목표":"€20억+","ECU 통합":"80+개"},
+    hmgImplications: ["Architecture-driven separation 패턴: 명시적 FF 없이도 deploy/release 분리 가능 참조","SoftwareFactory Value Stream 구조 → HMG 플랫폼팀 조직 설계 참조","3축 rollout rule + approval owner 분리 적용","현지 Berlin 방문 시 lifecycle discipline(cleanup, RBAC) 직접 확인 필수"]
+  },
+  "Volkswagen": {
+    summary: "CARIAD 통해 통합 SW 플랫폼 시도했으나 역할-권한-예산 불일치로 실패(€14B 투자). 2-tier 거버넌스(Group Policy minimum + 브랜드별 guidelines)로 재구조화. 동일 기능 6회 중복개발 anti-pattern.",
+    dimensions: {
+      D1: ["CARIAD cross-cutting core tech + 브랜드 아키텍처 ownership 분리","동일 기능 6회 중복개발 발생 anti-pattern","E3 1.1(VW)·E3 1.2(Audi)·E3 1.2(Porsche) 브랜드별 아키텍처 분리"],
+      D3: ["3계층 tech stack: HW zone controllers → VW.os SW-OTA → Big Loop 애플리케이션","brand override 3단계: component-level → deployment-level → full lifecycle","ACSMS Group Policy = minimum standard, 브랜드별 organizational guidelines"],
+      D7: ["ID.3 월 £16.50/20마력 power-on-demand(2024.05)","travel assist·ACC·lane assist FoD 파일럿","소비자 반발 발생(BMW heated seat 사례 유사)"]
+    },
+    architecture: ["CARIAD Service Platform: Azure/AKS, 800+ 개발자, 200+ 제품","UDE(Unified Data Ecosystem, Confluent): 4,500만 커넥티드 차량","3-Track Architecture: Global + SDV East(Xpeng) + SDV West(Rivian)","Datadog multi-org 관측성: parent 중앙관리·child 부서 격리"],
+    safety: ["ACSMS Group Policy: minimum standard for all controlled companies","Group Basic SW Requirements(LAH.893.909) v4.3 전 브랜드 적용","UNECE R155 인증: 브랜드별 형식승인 기관 개별 확인","CARIAD 실패 근본원인: brand override 관리 부재 + 역할-권한-예산 불일치"],
+    metrics: {"총 SW 투자":"€140억(2020-2025)","아키텍처 라인":"2개(E3 1.1/1.2)","브랜드 수":"12+개","커넥티드 차량":"4,500만"},
+    hmgImplications: ["CARIAD anti-pattern 반복 금지: 브랜드 자금·플랫폼 기능 정의 역할 혼재","공통 flag rule(안전·보안 게이트) + 브랜드 override(FoD·UX 차별화) 경로 구조화","Feature toggle·과금 시스템·소비자 UX 통합 설계(단순 lock/unlock 불가)","Multi-brand governance 설계 시 R&R 선행 확정 필수"]
+  },
+  "Vector": {
+    summary: "네이티브 Feature Flag 없으나 AUTOSAR Classic/Adaptive 구성 배포 파이프라인(DaVinci→MICROSAR→vFlash→UCM)이 FF-like 배포를 가능하게 함. Adaptive Function Group States가 런타임 토글의 기술 앵커. HKMC Eth Diag 프로토콜 직접 지원.",
+    dimensions: {
+      D1: ["AUTOSAR Classic: Post-Build Loadable/BswM 모드로 제한적","Adaptive: Function Group States + UCM으로 프로세스 수준 on/off 가능","vFlashPack 구성물 배포 단위로 검증"],
+      D3: ["MICROSAR Classic Safe: ASIL D exida 재인증(멀티코어/Ethernet)","MICROSAR Adaptive: ASPICE L3 취득","3계층 메모리 전략: A/B Swap·Dual Binary·Caching with Backup"],
+      D5: ["CANape XCP 기반 online calibration + 4MHz DAQ","vCDM 캘리브레이션 변경 추적·audit trail","CANoe.AMD RTM/DLT/DBG 모드 상태 실시간 관측"]
+    },
+    architecture: ["vFlash: 290+ flash spec, 140+ OEM, HKMC Eth Diag 명시 지원","MICROSAR Connect Update Orchestrator: UI 기반 오케스트레이션","vConnect: Docker/K8s(AWS/Azure/On-prem), SOTA+Live Diagnostics","SOME/IP Fields(Get/Set/Notify): Adaptive FF 배포 프로토콜 후보","SDV Cloud Updater: ISO 26262/R156 준수, 멀티OS 지원"],
+    safety: ["exida MICROSAR Classic Safe ASIL D: memory interference 보장","VectorCAST: TÜV SÜD ISO 26262 인증, MC/DC 커버리지","ara::per Key-Value Storage: FF 상태 로컬 영속 저장 가능"],
+    metrics: {"Flash spec":"290+개","OEM 지원":"140+사","CANape DAQ":"4MHz","메모리 전략":"3가지"},
+    hmgImplications: ["HPC를 UCM-Master로, Classic ECU는 FF 결과값만 BswM 모드 요청 수신","vFlashPack 기반 중앙관리·파이프라인 변환·배포 자동화","CANape/XCP 기반 FF 효과 측정(구성변경→계측→KPI) 루프 구성","Vector OTA 스택과 HMG OTA현업의 보완/경쟁 관계 명확화 필요"]
+  },
+  "Volvo": {
+    summary: "SPA2에서 물리적 이중 컴퓨트(NVIDIA DRIVE + Qualcomm/AAOS) 분리로 safety/infotainment 도메인 격리. NHTSA Technical Journal에서 OTA 대상 변경 범위 제한, 백엔드 control function 배포 게이팅, 실패 등급화(Cancelled/Failed/Critical) 확인.",
+    dimensions: {
+      D1: ["SPA2: NVIDIA DRIVE AGX(safety) + Qualcomm Snapdragon(infotainment) 물리적 이중 분리","MY2026 EX90: dual DRIVE AGX Orin ~508 TOPS","Zuul-CI Project Gating: 35,000 builds/day, 6,000+ changes/day"],
+      D5: ["'일반 SW + 조건부 QB만 OTA 대상' 명시적 제한","백엔드 control function이 개별 차량 구성 확인 후 배포","batched rollout ~3주 soak, C3(AWS) + Zenseact 200+ PiB"]
+    },
+    architecture: ["VolvoCars.OS: QNX(ASIL-D)+AUTOSAR+AAOS+Linux 4-layer","NVIDIA DriveOS FSI(ASIL-D) + A/B boot chain 롤백","SIL: AWS Graviton2 ARM + QNX 7.1 환경 패리티","HIL: 250 daily test slots, 22,000㎡ Testing Center(500 rigs)"],
+    safety: ["'Ordinary release는 인증/안전/배출 영향 없음' 변경 분류 체계","OTA 설치 조건: 12V+HV SOC 충족, 차량 잠금/알람 상태","실패 등급화: Cancelled(재시도)→Failed(직전 버전)→Critical(주행 금지, 물리 복구)","NHTSA Recall 25V-392: OTA cascade failure(카메라 수정→braking 결함)"],
+    metrics: {"개발자":"2,000+명","GitHub 리포":"1,000+개","테스트 리그":"500개","OTA 차량":"2.5M, 85개국","투자":"SEK 3억(~€26M)","릴리스":"연 4회 major+minor"},
+    hmgImplications: ["변경 분류 체계(Change Classification Taxonomy) 직접 벤치마크","Control Plane: 차량 구성 매칭→정책 검증→배포 승인 엔진 참조","실패 등급화 + 주행 가능/불가 자동 판단 시스템 설계","Cross-domain impact analysis 필수: cascade failure 교훈"]
+  },
+  "Coretura": {
+    summary: "Daimler Truck + Volvo Group 50:50 JV(2025.06, Gothenburg). 상용차용 표준 오픈 SDV 플랫폼. 연간 60만+ 트럭 대상. 'Non-Differentiating Core + OEM Differentiation Layer' 분리가 HMG FF 거버넌스 직접 참조점.",
+    dimensions: {
+      D1: ["'Common developer PaaS + differentiating software layers' 레이어 분리","'Non-differentiating core' + OEM별 stand-alone applications","'brand-/application-agnostic' 제품을 다중 OEM에 제공"],
+      D3: ["Hypervisor 기반 Multi-OS(AUTOSAR C/A + Linux + Android) 병치","4-Domain: ADAS·Infotainment·Connectivity·Vehicle Computing","ISO 26262/21434 정렬, Middleware가 플랫폼 핵심"],
+      D5: ["Git-traceability: 요구사항↔설계↔테스트 연결(Safety artifact DevOps化)","Secure Boot·HSM/TPM 부트 단계부터 내재화","UNECE R155/R156 M+N 카테고리 모두 적용"]
+    },
+    architecture: ["5-Layer: OEM Differentiation→PaaS(SDK·미들웨어)→4-Domain OS→Hypervisor→Central HPC","Tech Stack: C/C++(실시간)·Rust(안전)·Python(자동화)·Bazel 빌드","Full-stack: HPC~SDK 포함, AI-first, 'one secure infrastructure'"],
+    safety: ["Git-traceability로 Safety artifact DevOps化","Secure Boot·Root of Trust·HSM/TPM 부트 단계 내재화","Hypervisor/OS-level security controls 런타임 파티션 격리","Supply Partner CoC: ISO/IEC 27000, 감사 권한, 침해 즉시 통지"],
+    metrics: {"JV 구조":"50:50","연간 트럭":"60만+대","시장 커버":"북미 Class 8 57.9%","최초 양산":"2030년","5년 투자":"$100M+"},
+    hmgImplications: ["공유 코어(FF 평가 엔진) + 브랜드별 차별화(FF 규칙) 분리 원칙 직접 참조","Hypervisor mixed-criticality: safety-critical(AUTOSAR) 제한 vs non-safety(Linux/Android) 자유","Safety artifact DevOps化: Git·YAML/JSON·CI/CD 통합을 Governance Plane에 반영","Multi-OEM tenancy 런타임 격리 메커니즘 자체 설계 필요"]
+  },
+  "BYD": {
+    summary: "NIO·XPENG 포함 중국 EV OEM 벤치마킹. XPENG은 연 16회 OTA와 6단계 베타 파이프라인으로 velocity-first, NIO는 6개 SW 플랫폼과 단계적 코호트로 breadth-and-safety-first 전략. 2025.04 MIIT 규제 이후 사전 공고·备案 기반 규제 게이팅이 OTA cadence를 직접 제약.",
+    dimensions: {
+      D2: ["XPENG X9: 2024년 16회 OTA 중국 1위, '2일 1회 버전 반복, 2주 1회 체험 업그레이드'","NIO: 연 19회 FOTA, 6개 SW 플랫폼·8개 차종 동시 운영으로 검증 부담 8배","양사 분할 배포 + 1주~10일 완료 윈도우 표준 운영"],
+      D5: ["XPENG 6단계 베타 파이프라인(6901→8905): 버전 접미사로 롤아웃 단계 프로그래밍 인코딩","XPENG Smart Driving Points: 90점 이상 유지 시만 조기 ADAS OTA 수신 자격(행동 기반 게이팅)","XNGP 도시별 확장: 광저우 1개→52→243→전국(지리적 Feature Flag 패턴)","NIO 246,229대 리콜(2026-02): OTA로 90%+ 원격 수정"]
+    },
+    architecture: ["XPENG: 버전 접미사 기반 6단계 게이팅(7.5주 소요)","NIO: 직원→先锋→천명→만명→2만→전량 코호트 확장","NIO: 5도메인 35 ECU FOTA, 6개 SW 플랫폼 동시","XPENG: OTA 롤백 원클릭 복원 + 클라우드 보고"],
+    safety: ["XPENG Smart Driving Points: 운전자 행동 점수 기반 ADAS OTA 자격(ISO 26262 intended use 연계)","NIO Banyan 2.4.0: GOA Beta 기본 OFF, 경고 강도 옵션, 사용자 수준 Safety gating","중국 규제: 인포테인먼트/안전파라미터/L3+ 3등급 분류 + 건별 파일링","XPENG P7+ 조향결함 은폐→4.7만대 리콜: 규제 강화 촉매"],
+    metrics: {"XPENG 2024 OTA":"16회(X9)","NIO 2024 FOTA":"19회","NIO 누적 OTA":"109회, 1,680+ 기능","NIO 리콜":"246,229대(2026.02)","NIO NOP+ Beta":"4.5만 참여, 2,100만km"},
+    hmgImplications: ["XPENG 'stage-encoded versioning' → CCS 파이프라인에 도입 검토","NIO 사례: '빈도 KPI만으로 성숙도 판단 금지', 차종×플랫폼 검증 매트릭스 필수","지리적 Feature Flag을 1등급 프리미티브로 지원","중국 건별 파일링 vs UNECE R156 형식승인 양 체계 수용 설계","사용자 자격 기반 기능 활성화(Smart Driving Points) FoD 거버넌스 참조"]
+  },
+  "미국 OEM (Rivian/Ford)": {
+    summary: "Rivian 5-Wave 플릿 플래깅 + NHTSA 24V-827 킬스위치가 Control Plane의 직접 참조점. Ford A/B 파티셔닝 + 딜러 시스템(PTS/OASIS/CV) 연동이 Vehicle Plane 안전성 및 Governance Plane 규제 통합 벤치마크.",
+    dimensions: {
+      D1: ["Rivian: 800+ 베타 플릿, HIL 벤치 다계층 사전 검증, 인포테인먼트-안전 도메인 격리","Ford: A/B 파티셔닝(dual-partition) 무중단 OTA, SBD 2024 북미 OTA 정교성 1위","Rivian Gen2 세대 간 버그 회귀 7+건(테스트 커버리지 갭)"],
+      D2: ["Rivian: 5-Wave 플릿 플래깅, 5영업일 내 98-99% 도달, Connect+ 구독자 우선(카나리)","Ford: VIN Wave 배포 + EAP 카나리, Phased Recall(MY별 관리)","NHTSA 24V-827: '활성화→원격차단→패치→재활성화' 킬스위치 패턴 규제 문서 입증"],
+      D7: ["Rivian: Connect+($14.99/월)+Autonomy+($49.99/월), LTR $15,500/차량, FY2025 SW매출 $15.6억","Ford: BlueCruise($49.99/월), 675,000+ 장착차, 유료 구독 ~865,000건","Ford: '열선 시트 과금 안 함' 신뢰 기반 전략, Fleet Start Inhibit·속도 제한기=서버측 Feature Toggle"]
+    },
+    architecture: ["Rivian: AWS 단일 클라우드(EKS+CloudFront+DynamoDB+Databricks Lakehouse)","Rivian: 150K+ 차량 실시간 모니터링, 5,500+ 신호/5초(Flink/Kafka)","Ford: A/B 파티셔닝→비활성 파티션 설치→검증→원자적 전환, 실패 시 자동 폴백","Ford: TMC Event Store 일일 4TB, 2,000만+ 차량 처리"],
+    safety: ["Rivian: 인포테인먼트-안전 도메인 격리, 90분 감지→36시간 수정 배포 SLA","Ford: NHTSA 통합(PTS/OASIS/CV/OTA History), 데이터 기반 리콜 관리","Rivian: 암호기술+HSM 업데이트 무결성 검증","Ford: Phased Recall + OTA completion data 기반 리콜 종료 판정"],
+    metrics: {"Rivian 5-Wave":"5영업일 98-99% 도달","Rivian 인시던트 SLA":"90분 감지, 36시간 수정","Ford 누적 OTA":"6,300만+건","Ford Q1 2025":"950만 건","Rivian SW매출":"FY2025 $15.6억","Ford 구독":"~865,000건"},
+    hmgImplications: ["Rivian 5-Wave 플릿 플래깅·카나리 티어 → Control Plane 직접 참조","킬스위치 패턴(활성화→차단→패치→재활성화) 반드시 구현","Ford A/B 파티셔닝 → Vehicle Plane fail-safe 설계","Ford Phased Recall → 국토부/KATRI 리콜 캠페인 설계 참조","OTA completion data 기반 리콜 종료 프로세스 필수"]
+  }
+};
+
+// Evidence Pack (literature-backed claims)
+const evidencePack = [
+  {claim:"Feature flag의 본질은 deploy와 release를 분리하고, progressive delivery를 가능하게 하는 것이다.",source:"S-001, S-002",level:"L3",axis:"Delivery / Operating Model",d:"D2/D7",implication:"Step 5의 첫 메시지는 '중앙 제어 툴'보다 'deploy/release separation'이어야 한다."},
+  {claim:"실무팀은 별도 management system을 사용하고 metadata, default value, change log를 함께 관리한다.",source:"S-010",level:"L4",axis:"Governance / Lifecycle",d:"D3/D4",implication:"HMC는 owner/type/expiry/default metadata를 운영해야 한다."},
+  {claim:"feature flag는 configuration option과 달리 대체로 temporary하며, 제거 스케줄을 가져야 한다.",source:"S-012",level:"L4",axis:"Lifecycle / Monetization",d:"D4/D6",implication:"temporary release toggle와 long-lived permission/entitlement object를 분리해야 한다."},
+  {claim:"Chrome 사례: 절반 수준의 toggle이 12개 release 이상 생존 → debt가 된다.",source:"S-011",level:"L4",axis:"Lifecycle",d:"D4",implication:"pilot 초기부터 owner/expiry/cleanup workflow를 깔아야 한다."},
+  {claim:"Piranha 사례: stale flag cleanup 자동화가 가능하려면 owner, expiry intent, coding guideline이 필요하다.",source:"S-013 (Uber)",level:"L4",axis:"Lifecycle / Operating Model",d:"D4/D7",implication:"cleanup bot은 나중 기능이 아니라 metadata discipline과 함께 설계해야 한다."},
+  {claim:"Spread / Nested toggle usage는 코드 복잡도와 상관성이 높아 smell 관점의 관리가 필요하다.",source:"S-014",level:"L4",axis:"Lifecycle / Architecture",d:"D4/D1",implication:"'금지 패턴 / review checklist'를 정의해야 한다."},
+  {claim:"flagging decision은 server-side에 두고, business logic에 가깝게 배치하는 편이 configuration lag와 security risk를 줄인다.",source:"S-003",level:"L3",axis:"Architecture / Governance",d:"D1/D3",implication:"central/hybrid evaluation 원칙을 먼저 세워야 한다."},
+  {claim:"feature flag의 대표 use case: progressive rollout, testing in production, kill switch, paywall/permission gating.",source:"S-002, S-004",level:"L3",axis:"Delivery / Monetization / Risk",d:"D2/D5/D6",implication:"pilot은 release toggle + permission-like gating 조합으로 시작하는 것이 현실적이다."},
+  {claim:"DORA: CI/CD·trunk-based development·observability·loose coupling이 delivery performance와 연결된다.",source:"S-008 (DORA)",level:"L3",axis:"Operating Model / Quality",d:"D2/D7",implication:"FF 플랫폼은 CI/CD, test automation, telemetry와 결합되어야 한다."},
+  {claim:"feature flag는 benefit가 크지만 관리 복잡도와 performance overhead를 동반하므로 시작 범위를 좁게 잡아야 한다.",source:"S-009",level:"L2",axis:"Operating Model / Architecture",d:"D1/D2/D7",implication:"'pilot scope + governance rule + KPI baseline' 조합으로 시작하는 편이 현실적이다."},
+  {claim:"feature flag는 trunk-based development에서 unfinished feature를 default-off로 유지할 때 가장 큰 효과.",source:"S-001, S-011",level:"L4",axis:"Delivery",d:"D2",implication:"tooling보다 trunk/branch policy와 release decision workflow 조정이 함께 들어가야 한다."},
+  {claim:"context-aware control/treatment evaluation은 event-driven system에서도 request attributes 기반으로 설계될 수 있다.",source:"S-016 (WMS)",level:"L3",axis:"Architecture / Monetization",d:"D1/D6",implication:"vehicle/user/region/trim/context를 policy input으로 쓰되 schema 폭주를 막는 제한이 필요하다."}
+];
+
+const kpiSummary = [
+  {id:"KPI-01~06",layer:"Governance",count:6,dims:"D3,D4",examples:"Approval lead time, Dead flag ratio, Cleanup cycle"},
+  {id:"KPI-07~10",layer:"Architecture",count:4,dims:"D1,D5",examples:"Policy propagation, P95 eval latency, Cache hit, Offline recovery"},
+  {id:"KPI-11~14",layer:"Quality",count:4,dims:"D1,D2",examples:"SDK conformance, Quality gate pass, Rollout success, Abort response"},
+  {id:"KPI-15~16",layer:"Safety/Compliance",count:2,dims:"D3,D5",examples:"FTTI/kill-switch, Audit evidence retrieval"},
+  {id:"KPI-17~18",layer:"Business/Control",count:2,dims:"D6",examples:"Entitlement sync, FoD activation success"},
+  {id:"KPI-19~22",layer:"Business/OpModel",count:4,dims:"D2,D5,D7",examples:"Onboarding lead time, Release lead time, Incident cost avoidance, Recall risk proxy"}
+];
+
+// ============================================================
+// RENDER
+// ============================================================
+const chartDefaults = {
+  color: '#8b8fa3',
+  borderColor: '#2a2d3a',
+  responsive: true,
+  maintainAspectRatio: false
+};
+Chart.defaults.color = '#8b8fa3';
+Chart.defaults.borderColor = '#2a2d3a';
+
+// -- KPI Strip
+(function renderKPIStrip() {
+  const totalSteps = 5;
+  const readySteps = stepProgress.filter(s => s.Status === "Ready").length;
+  const avgExec = (stepProgress.reduce((a,s) => a+s.ExecutionProgress, 0) / totalSteps * 100).toFixed(0);
+  const totalVP = 14;
+  const pendingVP = 12;
+  const totalCompanies = allCompanies.length;
+  const fieldVisits = allCompanies.filter(c => c.visit).length;
+  const totalPilots = pilots.length;
+  const totalRoadmap = roadmap.length;
+
+  const kpis = [
+    {value: readySteps + "/" + totalSteps, label: "Steps Ready", color: "var(--green)", tab: "exec", filter: null},
+    {value: avgExec + "%", label: "평균 실행률", color: "var(--accent)", tab: "exec", filter: null},
+    {value: totalCompanies, label: "벤치마킹 기업", color: "var(--accent2)", tab: "comparison", filter: "all"},
+    {value: fieldVisits, label: "현지 방문 기업", color: "var(--blue)", tab: "comparison", filter: "field"},
+    {value: pendingVP + "/" + totalVP, label: "VP 검증 대기", color: "var(--yellow)", tab: "validation", filter: null},
+    {value: totalPilots, label: "Pilot 후보", color: "var(--purple)", tab: "pilot", filter: null},
+    {value: totalRoadmap, label: "Roadmap 과제", color: "var(--orange)", tab: "roadmap", filter: null}
+  ];
+
+  const strip = document.getElementById('kpi-strip');
+  kpis.forEach(k => {
+    strip.innerHTML += `<div class="kpi-card" style="cursor:pointer" onclick="goTab('${k.tab}'${k.filter ? ",'" + k.filter + "'" : ''})"><div class="value" style="color:${k.color}">${k.value}</div><div class="label">${k.label}</div></div>`;
+  });
+
+  // Global tab navigation function
+  window.goTab = function(tabId, filter) {
+    // Switch tab
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    const btn = document.querySelector(`.tab-btn[data-tab="${tabId}"]`);
+    if (btn) btn.classList.add('active');
+    const panel = document.getElementById('panel-' + tabId);
+    if (panel) panel.classList.add('active');
+    // Apply filter if specified (for comparison matrix)
+    if (filter && panel) {
+      const filterBtn = panel.querySelector(`.filter-btn[data-filter="${filter}"]`);
+      if (filterBtn) filterBtn.click();
+    }
+    // Scroll to top
+    window.scrollTo({top: 0, behavior: 'smooth'});
+  };
+})();
+
+// -- Tabs
+const tabs = [
+  {id:"exec",label:"Executive Overview"},
+  {id:"pipeline",label:"Pipeline Timeline"},
+  {id:"comparison",label:"Comparison Matrix"},
+  {id:"validation",label:"Validation"},
+  {id:"option",label:"Option Scoring"},
+  {id:"pilot",label:"Pilot Prioritization"},
+  {id:"roadmap",label:"Roadmap"},
+  {id:"kpi",label:"KPI Dictionary"}
+];
+
+(function renderTabs() {
+  const bar = document.getElementById('tab-bar');
+  const panels = document.getElementById('panels');
+  tabs.forEach((t, i) => {
+    bar.innerHTML += `<button class="tab-btn${i===0?' active':''}" data-tab="${t.id}">${t.label}</button>`;
+    panels.innerHTML += `<div class="tab-panel${i===0?' active':''}" id="panel-${t.id}"></div>`;
+  });
+  bar.addEventListener('click', e => {
+    if (!e.target.classList.contains('tab-btn')) return;
+    bar.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    e.target.classList.add('active');
+    document.getElementById('panel-' + e.target.dataset.tab).classList.add('active');
+  });
+})();
+
+// ============================================================
+// TAB 1: Executive Overview
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-exec');
+  panel.innerHTML = `
+    <div class="tab-storyline">
+      <span class="step-badge step-now">현재 위치</span>
+      <strong>Executive Overview</strong>는 프로젝트 전체 상태를 한눈에 보는 페이지입니다.
+      5단계 파이프라인 중 <strong>Step 1~3(Baseline·Comparison·Desk Research)은 완료</strong>되었고,
+      <strong>Step 4(Field Validation)·5(Direction Pack)은 실행률 14%</strong>로 현지 방문을 통한 검증이 시급합니다.
+      아래에서 각 Step의 Template/Execution 진행률과 D1~D7 Dimension별 현황을 확인하세요.
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Step Progress — Template vs Execution</h3>
+        <div style="height:300px"><canvas id="ch-step"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Validation Point 현황</h3>
+        <div style="height:300px"><canvas id="ch-valid"></canvas></div>
+      </div>
+    </div>
+    <div class="card" style="margin-bottom:20px">
+      <h3>Step 상세 현황</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>Step</th><th>Objective</th><th>Template</th><th>Execution</th><th>Status</th><th>Top Risk</th></tr></thead>
+          <tbody id="tbl-step"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="card">
+      <h3>D1~D7 Dimension Watchlist</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>D#</th><th>Coverage</th><th>현지 Depth</th><th>Primary KPI</th><th>Key Message</th></tr></thead>
+          <tbody id="tbl-dim"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  // Step chart - click navigates to related tab
+  const stepTabMap = [null, 'exec', 'comparison', 'comparison', 'validation', 'option'];
+  new Chart(document.getElementById('ch-step'), {
+    type: 'bar',
+    data: {
+      labels: stepProgress.map(s => 'S'+s.Step+' '+s.Objective),
+      datasets: [
+        {label:'Template 준비도', data: stepProgress.map(s => (s.TemplateReadiness*100).toFixed(1)), backgroundColor:'rgba(99,102,241,0.7)', borderRadius:4},
+        {label:'실행 진행률', data: stepProgress.map(s => (s.ExecutionProgress*100).toFixed(1)), backgroundColor:'rgba(34,211,238,0.7)', borderRadius:4}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: { y: { max:105, ticks: { callback: v => v+'%' } } },
+      plugins: { legend: { position:'top' }, tooltip: { callbacks: { afterLabel: ctx => '클릭하면 관련 탭으로 이동' } } },
+      onClick: (evt, elements) => {
+        if (!elements.length) return;
+        const step = elements[0].index + 1;
+        if (stepTabMap[step]) goTab(stepTabMap[step]);
+      }
+    }
+  });
+
+  // Validation donut - click navigates to validation tab
+  const vColors = ['rgba(234,179,8,0.8)','rgba(59,130,246,0.8)','rgba(34,197,94,0.8)','rgba(249,115,22,0.8)','rgba(239,68,68,0.8)'];
+  new Chart(document.getElementById('ch-valid'), {
+    type: 'doughnut',
+    data: {
+      labels: validationSummary.map(v => v.Status),
+      datasets: [{ data: validationSummary.map(v => v.Count), backgroundColor: vColors, borderWidth:0 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: {
+        legend: { position:'right' },
+        tooltip: { callbacks: { label: ctx => ctx.label + ': ' + ctx.parsed + '건 (클릭→상세)' } }
+      },
+      onClick: () => goTab('validation')
+    }
+  });
+
+  // Step table
+  const tbody = document.getElementById('tbl-step');
+  stepProgress.forEach(s => {
+    const badge = s.Status === 'Ready' ? 'badge-green' : 'badge-yellow';
+    tbody.innerHTML += `<tr>
+      <td><strong>Step ${s.Step}</strong></td>
+      <td>${s.Objective}</td>
+      <td><div class="prog-bar" style="width:120px"><div class="prog-fill" style="width:${s.TemplateReadiness*100}%;background:var(--accent)"></div></div> ${(s.TemplateReadiness*100).toFixed(0)}%</td>
+      <td><div class="prog-bar" style="width:120px"><div class="prog-fill" style="width:${s.ExecutionProgress*100}%;background:var(--accent2)"></div></div> ${(s.ExecutionProgress*100).toFixed(0)}%</td>
+      <td><span class="badge ${badge}">${s.Status}</span></td>
+      <td style="white-space:normal;max-width:300px;font-size:0.72rem;color:var(--muted)">${s.TopRisk}</td>
+    </tr>`;
+  });
+
+  // Dim table - rows clickable to comparison matrix
+  const dtbody = document.getElementById('tbl-dim');
+  dimWatch.forEach((d, i) => {
+    dtbody.innerHTML += `<tr style="cursor:pointer" onclick="goTab('comparison');setTimeout(()=>{const c=document.getElementById('ch-dim-cov');if(c)c.click()},300)" title="클릭→Comparison Matrix에서 ${d.D} 상세 보기">
+      <td><a class="co-link">${d.D}</a></td>
+      <td><strong>${d.Coverage}</strong>개사</td>
+      <td>${d.Depth}개사</td>
+      <td style="font-size:0.72rem">${d.KPI}</td>
+      <td style="white-space:normal;max-width:280px;font-size:0.72rem">${d.Msg}</td>
+    </tr>`;
+  });
+})();
+
+// ============================================================
+// TAB 2: Pipeline Timeline
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-pipeline');
+  const weeks = ['W1','W2','W3','W4','W5','W6'];
+  let html = `<div class="tab-storyline">
+    <span class="step-badge step-done">Step 1~3</span> <span class="step-badge step-now">Step 4~5</span>
+    <strong>Pipeline Timeline</strong>은 6주 일정 안에서 5개 Step이 어떻게 배치되는지 보여줍니다.
+    Step 1(Baseline)→Step 2(Comparison Design)→Step 3(Desk Research)는 W1~W4에 걸쳐 완료되었고,
+    현재 <strong>W4~W5에 Step 4(현지 방문 검증)</strong>이, W5~W6에 Step 5(방향성 도출)이 예정되어 있습니다.
+    각 Step의 마일스톤과 산출물을 확인하세요.
+  </div>`;
+  html += '<div class="card"><h3>5-Step Pipeline Timeline (W1~W6)</h3><div class="timeline-grid">';
+  html += '<div class="tl-head"></div>';
+  weeks.forEach(w => html += `<div class="tl-head">${w}</div>`);
+  const stepColors = ['#6366f1','#3b82f6','#22d3ee','#22c55e','#f97316'];
+  timeline.forEach((t, i) => {
+    html += `<div class="tl-label">${t.step}</div>`;
+    t.weeks.forEach(w => {
+      if (w >= 1) html += `<div class="tl-cell" style="background:${stepColors[i]}33;border:1px solid ${stepColors[i]}"><span style="color:${stepColors[i]}">■</span></div>`;
+      else if (w > 0) html += `<div class="tl-cell" style="background:${stepColors[i]}1a;border:1px solid ${stepColors[i]}55"><span style="color:${stepColors[i]}55">◐</span></div>`;
+      else html += `<div class="tl-cell"></div>`;
+    });
+  });
+  html += '</div></div>';
+
+  html += `<div class="card" style="margin-top:16px">
+    <h3>Step별 마일스톤</h3>
+    <table>
+      <thead><tr><th>Step</th><th>Milestone</th><th>Primary Output</th></tr></thead>
+      <tbody>
+        <tr><td>Step 1</td><td>Baseline / interviews</td><td>D-05 Baseline Deck + System Map</td></tr>
+        <tr><td>Step 2</td><td>D1~D7 / matrix fixed</td><td>D-01 Plan / D-08 Rubric</td></tr>
+        <tr><td>Step 3</td><td>Evidence pack / company deck</td><td>D-02 Benchmark Book / D-04 Case Analysis</td></tr>
+        <tr><td>Step 4</td><td>Onsite validation / session notes</td><td>D-03 Benchmark Result / VP Closure</td></tr>
+        <tr><td>Step 5</td><td>Direction / blueprint / roadmap / pilot</td><td>D-06~D-11 Direction Pack</td></tr>
+      </tbody>
+    </table>
+  </div>`;
+  panel.innerHTML = html;
+})();
+
+// ============================================================
+// TAB 3: Comparison Matrix (29개 기업)
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-comparison');
+  // Storyline injection
+  const compStory = document.createElement('div');
+  compStory.className = 'tab-storyline';
+  compStory.innerHTML = `<span class="step-badge step-done">Step 2~3</span>
+    <strong>Comparison Matrix</strong>는 Step 2에서 설계한 D1~D7 프레임워크(아키텍처·배포·거버넌스·생애주기·안전·수익화·운영모델)를
+    바탕으로 <strong>29개 기업을 체계적으로 비교·분석</strong>한 결과입니다.
+    각 기업의 Coverage 수준(현지 3점 / 심층 Desk 2점 / 참고 1점)과 적용성(Direct benchmark·Partial transfer·Pattern-only)을 매핑했습니다.
+    <strong>기업명을 클릭하면</strong> 해당 기업의 조사 리서치팩·Baseline 테마·인터뷰 질문·HMG 시사점까지 상세히 볼 수 있습니다.`;
+  panel.appendChild(compStory);
+  const dims = ['D1','D2','D3','D4','D5','D6','D7'];
+  const dimNames = {D1:'아키텍처',D2:'배포전략',D3:'거버넌스',D4:'생애주기',D5:'안전',D6:'수익화',D7:'운영모델'};
+  const scoreNum = s => s==='현지'?3 : s==='심층'?2 : s==='참고'?1 : 0;
+  const scoreColor = s => s==='현지' ? '#22c55e' : s==='심층' ? '#3b82f6' : s==='참고' ? '#eab308' : '#2a2d3a';
+  const scoreBg = s => s==='현지' ? '#22c55e22' : s==='심층' ? '#3b82f622' : s==='참고' ? '#eab30822' : '#2a2d3a22';
+  const appBadge = a => a==='Direct benchmark' ? 'badge-green' : a==='Partial transfer' ? 'badge-blue' : 'badge-muted';
+
+  // Filters
+  let html = `
+  <div class="card" style="margin-bottom:16px">
+    <h3>29개 벤치마킹 기업 필터</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+      <button class="filter-btn active" data-filter="all">전체 (29)</button>
+      <button class="filter-btn" data-filter="field">현지 방문 (7)</button>
+      <button class="filter-btn" data-filter="OEM">OEM (8)</button>
+      <button class="filter-btn" data-filter="FF Platform">FF Platform (5)</button>
+      <button class="filter-btn" data-filter="Automotive Tech">Automotive Tech (4)</button>
+      <button class="filter-btn" data-filter="Tech Giant">Tech Giant (3)</button>
+      <button class="filter-btn" data-filter="DevOps/Platform">DevOps/Platform (3)</button>
+      <button class="filter-btn" data-filter="other">기타 (6)</button>
+    </div>
+    <div style="font-size:0.72rem;color:var(--muted);margin-bottom:8px">
+      Coverage: <span style="color:#22c55e">■ 현지(3)</span> &nbsp; <span style="color:#3b82f6">■ 심층 Desk(2)</span> &nbsp; <span style="color:#eab308">■ 참고(1)</span> &nbsp; <span style="color:#555">■ 미해당(0)</span>
+      &nbsp;&nbsp;|&nbsp;&nbsp; 기업명을 클릭하면 상세 정보를 볼 수 있습니다.
+    </div>
+  </div>
+  `;
+
+  // Main heatmap table
+  html += `<div class="card" style="margin-bottom:16px">
+    <h3>기업 × D1~D7 Coverage Heatmap</h3>
+    <div class="tbl-wrap" style="max-height:700px;overflow-y:auto">
+      <table id="tbl-matrix">
+        <thead><tr>
+          <th style="min-width:160px">기업</th>
+          <th>Role</th>
+          <th>근거</th>`;
+  dims.forEach(d => html += `<th style="text-align:center;min-width:60px">${d}<br><span style="font-weight:400;font-size:0.65rem">${dimNames[d]}</span></th>`);
+  html += `<th style="text-align:center">합계</th>
+          <th>적용성</th>
+        </tr></thead>
+        <tbody id="matrix-body"></tbody>
+      </table>
+    </div>
+  </div>`;
+
+  // Company detail panel
+  html += `<div id="company-detail" class="card" style="display:none;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="detail-title"></h3>
+      <button onclick="document.getElementById('company-detail').style.display='none'" style="background:none;border:1px solid var(--border);color:var(--muted);padding:4px 12px;border-radius:6px;cursor:pointer;font-size:0.75rem">닫기</button>
+    </div>
+    <div id="detail-body"></div>
+  </div>`;
+
+  // Charts
+  html += `<div class="grid-2">
+    <div class="card">
+      <h3>D# 별 Coverage 분포 (전 기업)</h3>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:8px">차트의 막대를 클릭하면 해당 Dimension에 속한 기업 목록을 볼 수 있습니다.</div>
+      <div style="height:320px"><canvas id="ch-dim-cov"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>카테고리별 기업 수</h3>
+      <div style="font-size:0.72rem;color:var(--muted);margin-bottom:8px">도넛 조각을 클릭하면 해당 카테고리의 기업만 필터링합니다.</div>
+      <div style="height:320px"><canvas id="ch-cat"></canvas></div>
+    </div>
+  </div>
+  <div id="dim-drill" class="card" style="display:none;margin-bottom:16px;border-left:4px solid var(--accent2)">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h3 id="dim-drill-title"></h3>
+      <button onclick="document.getElementById('dim-drill').style.display='none'" style="background:none;border:1px solid var(--border);color:var(--muted);padding:4px 12px;border-radius:6px;cursor:pointer;font-size:0.75rem">닫기</button>
+    </div>
+    <div id="dim-drill-body"></div>
+  </div>
+  <div class="card" style="margin-top:16px">
+    <h3>적용성 분포</h3>
+    <div style="height:250px"><canvas id="ch-app"></canvas></div>
+  </div>`;
+
+  panel.innerHTML = html;
+
+  // Add filter button styles
+  const style = document.createElement('style');
+  style.textContent = `
+    .filter-btn, .dtab-btn { background:var(--card); border:1px solid var(--border); color:var(--muted); padding:6px 14px; border-radius:6px; cursor:pointer; font-size:0.78rem; transition:all 0.2s; }
+    .filter-btn:hover, .dtab-btn:hover { border-color:var(--accent); color:var(--text); }
+    .filter-btn.active, .dtab-btn.active { background:rgba(99,102,241,0.15); border-color:var(--accent); color:var(--accent); font-weight:600; }
+    .co-link { cursor:pointer; color:var(--accent2); text-decoration:none; }
+    .co-link:hover { text-decoration:underline; }
+  `;
+  document.head.appendChild(style);
+
+  // Render matrix rows
+  function renderMatrix(filter) {
+    const tbody = document.getElementById('matrix-body');
+    tbody.innerHTML = '';
+    let filtered = allCompanies;
+    if (filter === 'field') filtered = allCompanies.filter(c => c.visit);
+    else if (filter === 'other') filtered = allCompanies.filter(c => ['Domestic/Tech','Regulated','Ecosystem'].includes(c.cat));
+    else if (filter !== 'all') filtered = allCompanies.filter(c => c.cat === filter);
+
+    filtered.forEach((c, idx) => {
+      const total = dims.reduce((a,d) => a + scoreNum(c.dims[d]), 0);
+      const evBadge = c.visit ? 'badge-green' : (c.evidence.includes('심층') ? 'badge-blue' : 'badge-muted');
+      let row = `<tr class="matrix-row" data-idx="${allCompanies.indexOf(c)}">
+        <td><a class="co-link" onclick="showDetail(${allCompanies.indexOf(c)})">${c.co}</a>${c.visit ? ' <span style="font-size:0.65rem;color:var(--green)">📍</span>' : ''}</td>
+        <td style="font-size:0.72rem">${c.role}</td>
+        <td><span class="badge ${evBadge}" style="font-size:0.65rem">${c.evidence}</span></td>`;
+      dims.forEach(d => {
+        const s = c.dims[d];
+        row += `<td style="text-align:center"><span style="display:inline-block;width:48px;padding:3px 0;border-radius:4px;background:${scoreBg(s)};color:${scoreColor(s)};font-weight:600;font-size:0.7rem">${s}</span></td>`;
+      });
+      row += `<td style="text-align:center;font-weight:700">${total}</td>`;
+      row += `<td><span class="badge ${appBadge(c.applicability)}" style="font-size:0.65rem">${c.applicability}</span></td>`;
+      row += '</tr>';
+      tbody.innerHTML += row;
+    });
+  }
+  renderMatrix('all');
+
+  // Filter buttons
+  panel.querySelectorAll('.filter-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+      panel.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      renderMatrix(btn.dataset.filter);
+    });
+  });
+
+  // Company detail
+  window.showDetail = function(idx) {
+    const c = allCompanies[idx];
+    const det = document.getElementById('company-detail');
+    det.style.display = 'block';
+    document.getElementById('detail-title').textContent = c.co + ' — ' + c.role;
+    const detail = companyDetails[c.co];
+    const hasDetail = !!detail;
+
+    const total = dims.reduce((a,d) => a + scoreNum(c.dims[d]), 0);
+
+    // Header section
+    let body = `<div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">`;
+    body += `<div>
+      <div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">카테고리</strong><br>${c.cat}</div>
+      <div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">근거 수준</strong><br><span class="badge ${c.visit ? 'badge-green' : 'badge-blue'}">${c.evidence}</span></div>
+      ${c.visit ? `<div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">방문 도시</strong><br>📍 ${c.visit}</div>` : ''}
+      <div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">적용성</strong><br><span class="badge ${appBadge(c.applicability)}">${c.applicability}</span></div>
+      <div><strong style="color:var(--muted);font-size:0.75rem">Coverage 합계</strong><br><span style="font-size:1.5rem;font-weight:700;color:var(--accent)">${total}</span> / 21</div>
+    </div>`;
+    body += `<div>
+      <div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">D1~D7 Coverage</strong><br>
+        <div style="display:flex;gap:6px;margin-top:6px">`;
+    dims.forEach(d => {
+      const s = c.dims[d];
+      body += `<div style="text-align:center;flex:1">
+        <div style="font-size:0.65rem;color:var(--muted)">${d}</div>
+        <div style="padding:4px;border-radius:4px;background:${scoreBg(s)};color:${scoreColor(s)};font-weight:700;font-size:0.75rem;margin-top:2px">${s}</div>
+      </div>`;
+    });
+    body += `</div></div>
+      <div style="margin-bottom:12px"><strong style="color:var(--muted);font-size:0.75rem">운영체계 포인트</strong><br><span style="font-size:0.82rem">${c.focus}</span></div>
+      <div><strong style="color:var(--muted);font-size:0.75rem">Step 5 활용</strong><br><span style="font-size:0.82rem">${c.step5}</span></div>
+    </div>`;
+    body += '</div>';
+
+    // Research pack data
+    const rp = researchPacks[c.co];
+
+    // Tab navigation for detail sections
+    if (hasDetail || rp) {
+      body += `<div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px">
+        <div style="display:flex;gap:4px;margin-bottom:14px;flex-wrap:wrap">`;
+      if (rp) {
+        body += `<button class="dtab-btn active" onclick="switchDtab(this,'dtab-research')">조사 리서치팩</button>`;
+        body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-dims')">D# 상세 분석</button>`;
+        body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-arch')">아키텍처·Safety</button>`;
+        body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-hmg')">HMG 시사점</button>`;
+        if (hasDetail) body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-baseline')">Baseline 테마</button>`;
+        if (hasDetail) body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-validate')">Validation</button>`;
+        if (hasDetail) body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-questions')">인터뷰 질문</button>`;
+      } else if (hasDetail) {
+        body += `<button class="dtab-btn active" onclick="switchDtab(this,'dtab-baseline')">Baseline 테마</button>`;
+        body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-validate')">Validation 포인트</button>`;
+        body += `<button class="dtab-btn" onclick="switchDtab(this,'dtab-questions')">인터뷰 질문</button>`;
+      }
+      body += `</div>`;
+
+      // Research pack overview
+      if (rp) {
+        body += `<div class="dtab-panel active" id="dtab-research">
+          <div style="padding:14px;background:rgba(34,211,238,0.06);border:1px solid rgba(34,211,238,0.2);border-radius:8px;margin-bottom:16px">
+            <div style="font-size:0.72rem;color:var(--accent2);font-weight:600;margin-bottom:4px">EXECUTIVE SUMMARY</div>
+            <div style="font-size:0.85rem;line-height:1.6">${rp.summary}</div>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px">
+              <div style="font-weight:600;color:var(--accent2);font-size:0.8rem;margin-bottom:10px">Key Metrics</div>
+              ${Object.entries(rp.metrics).map(([k,v]) => `<div style="display:flex;justify-content:space-between;padding:4px 0;border-bottom:1px solid var(--border);font-size:0.78rem"><span style="color:var(--muted)">${k}</span><strong>${v}</strong></div>`).join('')}
+            </div>
+            <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:14px">
+              <div style="font-weight:600;color:var(--accent2);font-size:0.8rem;margin-bottom:10px">Architecture Highlights</div>
+              ${rp.architecture.map(a => `<div style="font-size:0.75rem;padding:3px 0;border-bottom:1px solid var(--border)">• ${a}</div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+
+        // D# 상세
+        body += `<div class="dtab-panel" id="dtab-dims" style="display:none">`;
+        const dimFullNames = {D1:'아키텍처·검증',D2:'배포·롤아웃',D3:'거버넌스·규제',D4:'안전성',D5:'관측성·효과측정',D6:'조직·거버넌스',D7:'FoD·수익화'};
+        Object.entries(rp.dimensions).forEach(([d, findings]) => {
+          const dimColor = {'D1':'#6366f1','D2':'#3b82f6','D3':'#22d3ee','D4':'#22c55e','D5':'#f97316','D6':'#a855f7','D7':'#ec4899'}[d] || '#8b8fa3';
+          body += `<div style="margin-bottom:14px;padding:14px;border:1px solid ${dimColor}33;border-left:4px solid ${dimColor};border-radius:0 8px 8px 0;background:${dimColor}08">
+            <div style="font-weight:700;color:${dimColor};font-size:0.82rem;margin-bottom:8px">${d} ${dimFullNames[d]||''}</div>
+            ${findings.map(f => `<div style="font-size:0.78rem;padding:3px 0;padding-left:12px;position:relative"><span style="position:absolute;left:0;color:${dimColor}">▸</span>${f}</div>`).join('')}
+          </div>`;
+        });
+        body += '</div>';
+
+        // Architecture + Safety
+        body += `<div class="dtab-panel" id="dtab-arch" style="display:none">
+          <div class="grid-2" style="margin-bottom:0">
+            <div style="background:rgba(99,102,241,0.06);border:1px solid var(--border);border-radius:8px;padding:14px">
+              <div style="font-weight:600;color:var(--accent);font-size:0.82rem;margin-bottom:10px">Architecture</div>
+              ${rp.architecture.map(a => `<div style="font-size:0.78rem;padding:4px 0;border-bottom:1px solid var(--border)">• ${a}</div>`).join('')}
+            </div>
+            <div style="background:rgba(239,68,68,0.06);border:1px solid var(--border);border-radius:8px;padding:14px">
+              <div style="font-weight:600;color:var(--red);font-size:0.82rem;margin-bottom:10px">Safety & Governance</div>
+              ${rp.safety.map(s => `<div style="font-size:0.78rem;padding:4px 0;border-bottom:1px solid var(--border)">• ${s}</div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+
+        // HMG 시사점
+        body += `<div class="dtab-panel" id="dtab-hmg" style="display:none">
+          <div style="padding:14px;background:rgba(234,179,8,0.06);border:1px solid rgba(234,179,8,0.2);border-radius:8px">
+            <div style="font-weight:600;color:var(--yellow);font-size:0.82rem;margin-bottom:10px">HMG 적용 시사점</div>
+            ${rp.hmgImplications.map((h,i) => `<div style="font-size:0.8rem;padding:8px 0;border-bottom:1px solid var(--border);display:flex;gap:8px">
+              <span style="min-width:24px;height:24px;display:flex;align-items:center;justify-content:center;border-radius:50%;background:rgba(234,179,8,0.15);color:var(--yellow);font-weight:700;font-size:0.7rem">${i+1}</span>
+              <span>${h}</span>
+            </div>`).join('')}
+          </div>
+        </div>`;
+      }
+
+      // Baseline themes (only for field-visit companies with interview data)
+      if (hasDetail) {
+        body += `<div class="dtab-panel" id="dtab-baseline" style="display:none">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">`;
+        detail.baseline.forEach((b,i) => {
+          body += `<div style="background:rgba(99,102,241,0.06);border:1px solid var(--border);border-radius:8px;padding:14px">
+            <div style="font-weight:700;color:var(--accent2);font-size:0.82rem;margin-bottom:6px">${i+1}. ${b.theme}</div>
+            <div style="font-size:0.78rem;margin-bottom:8px">${b.understanding}</div>
+            <div style="font-size:0.72rem;color:var(--yellow);border-top:1px solid var(--border);padding-top:6px"><strong>HMG 시사점:</strong> ${b.why}</div>
+          </div>`;
+        });
+        body += '</div></div>';
+
+        // Validation topics
+        body += `<div class="dtab-panel" id="dtab-validate" style="display:none">
+          <table style="width:100%">
+            <thead><tr><th>Priority</th><th>Topic</th><th>Why Ask</th><th>Expected Evidence</th></tr></thead><tbody>`;
+        detail.validate.forEach(v => {
+          const pBadge = v.priority === 'P1' ? 'badge-red' : 'badge-yellow';
+          body += `<tr>
+            <td><span class="badge ${pBadge}">${v.priority}</span></td>
+            <td><strong>${v.topic}</strong></td>
+            <td style="white-space:normal;font-size:0.75rem">${v.why}</td>
+            <td style="white-space:normal;font-size:0.75rem;color:var(--accent2)">${v.evidence}</td>
+          </tr>`;
+        });
+        body += '</tbody></table></div>';
+
+        // Interview questions
+        body += `<div class="dtab-panel" id="dtab-questions" style="display:none">`;
+        detail.questions.forEach((q,i) => {
+          const pBadge = q.p === 'P1' ? 'badge-red' : 'badge-yellow';
+          body += `<div style="padding:12px;border-bottom:1px solid var(--border);">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px">
+              <span class="badge ${pBadge}">${q.p}</span>
+              <span class="badge badge-blue">${q.dim}</span>
+              <strong style="font-size:0.82rem">${q.topic}</strong>
+            </div>
+            <div style="font-size:0.82rem;padding:10px;background:rgba(34,211,238,0.05);border-radius:6px;border-left:3px solid var(--accent2)">${q.q}</div>
+          </div>`;
+        });
+        body += '</div>';
+      }
+
+      body += '</div>'; // close tab container
+    } else {
+      // No research pack and no interview detail — show evidence pack
+      const relevantEvidence = evidencePack.filter(e => {
+        const eDims = e.d.split('/');
+        return dims.some(d => c.dims[d] !== '-' && eDims.some(ed => ed.includes(d.replace('D',''))));
+      });
+      if (relevantEvidence.length > 0) {
+        body += `<div style="margin-top:20px;border-top:1px solid var(--border);padding-top:16px">
+          <h3 style="color:var(--accent2);font-size:0.9rem;margin-bottom:12px">관련 Evidence Pack (문헌 기반 주장)</h3>
+          <table style="width:100%">
+            <thead><tr><th>Level</th><th>Claim</th><th>D#</th><th>HMC 시사점</th></tr></thead><tbody>`;
+        relevantEvidence.forEach(e => {
+          const lvlColor = e.level==='L4' ? 'badge-green' : e.level==='L3' ? 'badge-blue' : 'badge-muted';
+          body += `<tr>
+            <td><span class="badge ${lvlColor}">${e.level}</span></td>
+            <td style="white-space:normal;font-size:0.75rem">${e.claim}</td>
+            <td>${e.d}</td>
+            <td style="white-space:normal;font-size:0.75rem;color:var(--yellow)">${e.implication}</td>
+          </tr>`;
+        });
+        body += '</tbody></table></div>';
+      }
+    }
+
+    document.getElementById('detail-body').innerHTML = body;
+    det.scrollIntoView({behavior:'smooth', block:'nearest'});
+  };
+
+  // Detail sub-tab switcher
+  window.switchDtab = function(btn, panelId) {
+    btn.parentElement.querySelectorAll('.dtab-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    btn.closest('div').parentElement.querySelectorAll('.dtab-panel').forEach(p => p.style.display='none');
+    document.getElementById(panelId).style.display='block';
+  };
+
+  // D# coverage stacked bar
+  const dimData = {};
+  dims.forEach(d => { dimData[d] = {현지:0, 심층:0, 참고:0}; });
+  allCompanies.forEach(c => {
+    dims.forEach(d => {
+      const s = c.dims[d];
+      if (s !== '-') dimData[d][s]++;
+    });
+  });
+  const dimChart = new Chart(document.getElementById('ch-dim-cov'), {
+    type: 'bar',
+    data: {
+      labels: dims.map(d => d + ' ' + dimNames[d]),
+      datasets: [
+        {label:'현지', data:dims.map(d=>dimData[d]['현지']), backgroundColor:'rgba(34,197,94,0.8)', borderRadius:3},
+        {label:'심층 Desk', data:dims.map(d=>dimData[d]['심층']), backgroundColor:'rgba(59,130,246,0.8)', borderRadius:3},
+        {label:'참고', data:dims.map(d=>dimData[d]['참고']), backgroundColor:'rgba(234,179,8,0.8)', borderRadius:3}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: { x:{stacked:true}, y:{stacked:true, beginAtZero:true, ticks:{stepSize:2}} },
+      plugins: { legend:{position:'top'} },
+      onClick: (evt, elements) => {
+        if (!elements.length) return;
+        const idx = elements[0].index;
+        const d = dims[idx];
+        const matched = allCompanies.filter(c => c.dims[d] !== '-');
+        const det = document.getElementById('dim-drill');
+        det.style.display = 'block';
+        document.getElementById('dim-drill-title').innerHTML = `${d} ${dimNames[d]} — ${matched.length}개 기업`;
+        let body = `<div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">${d} Dimension에 coverage가 있는 기업 목록입니다. 기업명을 클릭하면 상세 정보를 볼 수 있습니다.</div>`;
+        body += '<table><thead><tr><th>기업</th><th>Role</th><th>Coverage</th><th>근거</th></tr></thead><tbody>';
+        matched.sort((a,b) => scoreNum(b.dims[d]) - scoreNum(a.dims[d])).forEach(c => {
+          const s = c.dims[d];
+          const ci = allCompanies.indexOf(c);
+          body += `<tr>
+            <td><a class="co-link" onclick="showDetail(${ci})">${c.co}</a></td>
+            <td style="font-size:0.72rem">${c.role}</td>
+            <td><span style="color:${scoreColor(s)};font-weight:600">${s}</span></td>
+            <td style="font-size:0.72rem">${c.evidence}</td>
+          </tr>`;
+        });
+        body += '</tbody></table>';
+        document.getElementById('dim-drill-body').innerHTML = body;
+        det.scrollIntoView({behavior:'smooth', block:'nearest'});
+      }
+    }
+  });
+
+  // Category pie
+  const cats = {};
+  allCompanies.forEach(c => { cats[c.cat] = (cats[c.cat]||0) + 1; });
+  const catLabels = Object.keys(cats);
+  const catColors = ['rgba(99,102,241,0.8)','rgba(34,211,238,0.8)','rgba(249,115,22,0.8)','rgba(34,197,94,0.8)','rgba(168,85,247,0.8)','rgba(239,68,68,0.8)','rgba(234,179,8,0.8)'];
+  new Chart(document.getElementById('ch-cat'), {
+    type: 'doughnut',
+    data: {
+      labels: catLabels,
+      datasets: [{ data: Object.values(cats), backgroundColor: catColors, borderWidth:0 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins:{legend:{position:'right'}},
+      onClick: (evt, elements) => {
+        if (!elements.length) return;
+        const catName = catLabels[elements[0].index];
+        const filterBtn = panel.querySelector(`.filter-btn[data-filter="${catName}"]`);
+        if (filterBtn) filterBtn.click();
+        else { // "other" category
+          const otherBtn = panel.querySelector('.filter-btn[data-filter="other"]');
+          if (otherBtn) otherBtn.click();
+        }
+      }
+    }
+  });
+
+  // Applicability bar
+  const appCounts = {};
+  allCompanies.forEach(c => { appCounts[c.applicability] = (appCounts[c.applicability]||0)+1; });
+  const appColors = {'Direct benchmark':'rgba(34,197,94,0.8)','Partial transfer':'rgba(59,130,246,0.8)','Pattern-only':'rgba(139,143,163,0.6)'};
+  new Chart(document.getElementById('ch-app'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(appCounts),
+      datasets: [{ data: Object.values(appCounts), backgroundColor: Object.keys(appCounts).map(k=>appColors[k]), borderRadius:6 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false} },
+      scales: { y:{beginAtZero:true, ticks:{stepSize:2}} }
+    }
+  });
+})();
+
+// ============================================================
+// TAB 4: Validation
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-validation');
+  panel.innerHTML = `
+    <div class="tab-storyline">
+      <span class="step-badge step-now">Step 4 진행 중</span>
+      <strong>Field Validation</strong>은 Step 3 Desk Research에서 도출한 14개 Validation Point(VP)를
+      <strong>현지 방문(Stuttgart·München·Berlin·Oslo·Göteborg)을 통해 검증</strong>하는 단계입니다.
+      현재 12개 VP가 검증 대기 상태이며, VP closure rate가 Step 5 방향성 품질에 직결됩니다.
+      각 VP를 '확인·보완·기각'으로 닫아야 최종 권고안의 신뢰도가 확보됩니다.
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>Validation Status 분포</h3>
+        <div style="height:300px"><canvas id="ch-val-bar"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>현황 요약</h3>
+        <div style="padding:20px">
+          <div style="font-size:3rem;font-weight:800;color:var(--yellow)">12 / 14</div>
+          <div style="color:var(--muted);margin-top:4px">VP가 검증 대기 상태</div>
+          <div style="margin-top:24px">
+            <div style="margin-bottom:8px"><span class="badge badge-blue">Desk only</span> <strong>2</strong> VP — 현지 확인 불필요</div>
+            <div style="margin-bottom:8px"><span class="badge badge-green">확인</span> <strong>0</strong> VP</div>
+            <div style="margin-bottom:8px"><span class="badge badge-yellow">보완</span> <strong>0</strong> VP</div>
+            <div><span class="badge badge-red">기각</span> <strong>0</strong> VP</div>
+          </div>
+          <div style="margin-top:24px;padding:16px;background:rgba(234,179,8,0.08);border-radius:8px;border:1px solid rgba(234,179,8,0.2)">
+            <strong style="color:var(--yellow)">Action Required</strong>
+            <p style="margin-top:6px;font-size:0.8rem;color:var(--muted)">Step 4 현지 방문을 통해 12개 VP 검증을 진행해야 합니다. VP closure rate가 Step 5 방향성 품질에 직결됩니다.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+  const vColors = ['rgba(234,179,8,0.8)','rgba(59,130,246,0.8)','rgba(34,197,94,0.8)','rgba(249,115,22,0.8)','rgba(239,68,68,0.8)'];
+  new Chart(document.getElementById('ch-val-bar'), {
+    type: 'bar',
+    data: {
+      labels: validationSummary.map(v => v.Status),
+      datasets: [{ data: validationSummary.map(v => v.Count), backgroundColor: vColors, borderRadius:6 }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      plugins: { legend:{display:false} },
+      scales: { y:{beginAtZero:true, ticks:{stepSize:2}} }
+    }
+  });
+})();
+
+// ============================================================
+// TAB 5: Option Scoring
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-option');
+
+  const optStory = document.createElement('div');
+  optStory.className = 'tab-storyline';
+  optStory.innerHTML = `<span class="step-badge step-next">Step 5</span>
+    <strong>Option Scoring</strong>은 HMG FF 플랫폼의 <strong>3가지 아키텍처 옵션(A/B/C)</strong>을
+    10개 기준(Safety·HMC ownership·Vehicle runtime 등)으로 가중 평가한 결과입니다.
+    각 기준에 Weight(가중치)를 부여하고 1~5점 Raw Score를 매긴 뒤, Weighted Score로 최종 순위를 도출합니다.
+    <strong>Option C(자체 구축)가 3.69로 가장 높고</strong>, Option B(하이브리드) 3.65, Option A(상용 도입) 2.83 순입니다.
+    Safety·ownership 중심이면 C가, Time-to-value 중심이면 A가 유리합니다.`;
+  panel.appendChild(optStory);
+
+  // Criterion descriptions
+  const criterionDesc = {
+    "Safety / control-path fitness": {ko:"안전·제어경로 적합성",desc:"Safety-critical path(ADAS, kill-switch 등)를 수용할 수 있는 아키텍처 구조인지. 차량 안전 기능의 제어 경로가 플랫폼을 통해 안전하게 관리되는지 평가합니다."},
+    "HMC control ownership": {ko:"HMC 제어 소유권",desc:"기능 정책·권한·승인·증적에 대한 소유권을 HMC가 직접 가질 수 있는지. 외부 벤더 종속 없이 자체적으로 통제할 수 있는 수준을 평가합니다."},
+    "Vehicle runtime suitability": {ko:"차량 런타임 적합성",desc:"차량 내부 runtime 환경(오프라인, 로컬 캐시, safe-state 전환 등)에 적합한지. 네트워크 단절 시에도 안전하게 작동하는지 평가합니다."},
+    "Time-to-value": {ko:"도입 속도",desc:"플랫폼 학습부터 pilot 가동까지의 속도. 빠르게 첫 번째 성과를 낼 수 있는지 평가합니다. 상용 솔루션(A)이 유리하고, 자체 구축(C)은 시간이 오래 걸립니다."},
+    "Integration complexity": {ko:"통합 복잡도",desc:"기존 시스템(ALM, OTA, IAM, 텔레메트리)과의 연계 난이도. 현재 인프라에 얼마나 쉽게 연동할 수 있는지 평가합니다. 점수가 높을수록 통합이 쉽습니다."},
+    "Data residency / security": {ko:"데이터 주권·보안",desc:"On-premise, 제한 네트워크, 보안 경계 대응 능력. 차량 데이터의 지역별 저장 규제와 보안 요구사항을 충족하는지 평가합니다."},
+    "Scalability / multi-brand": {ko:"확장성·멀티브랜드",desc:"지역(region), 브랜드, 차종(vehicle class)으로 확장할 수 있는 능력. 복수 브랜드·글로벌 시장으로 스케일 가능한지 평가합니다."},
+    "Governance / audit": {ko:"거버넌스·감사 준비도",desc:"역할기반 접근제어(RBAC), 승인 워크플로우, 감사 증적이 기본 탑재된 수준. 규제 대응과 내부 통제에 즉시 활용 가능한지 평가합니다."},
+    "TCO balance": {ko:"총 소유비용 균형",desc:"초기 투자비와 중장기 운영비의 균형. 상용 도입(A)은 초기 비용이 낮지만 라이센스 비용이 누적되고, 자체 구축(C)은 초기 높지만 장기 비용이 낮습니다."},
+    "Org readiness": {ko:"조직 준비도",desc:"현재 조직이 감당 가능한 변화폭. 상용 도입(A)은 변화가 적고, 자체 구축(C)은 전담 조직·역량 확보가 필요합니다."}
+  };
+
+  // Option descriptions
+  const optionDescs = {
+    A: {name:"Option A — 상용 플랫폼 도입", desc:"LaunchDarkly, Unleash 등 기존 상용 Feature Flag 플랫폼을 도입하는 방안. 빠르게 시작할 수 있지만 차량 안전 환경 커스터마이징과 소유권에 제약이 있습니다.", color:"var(--red)"},
+    B: {name:"Option B — 하이브리드(상용+자체)", desc:"상용 플랫폼의 Control Plane을 기반으로 하되, Vehicle Plane과 Safety Layer는 자체 구축하는 혼합 방안. 속도와 통제권의 균형을 추구합니다.", color:"var(--blue)"},
+    C: {name:"Option C — 완전 자체 구축", desc:"Control Plane, Vehicle Plane, Safety Layer를 모두 자체 설계·구축하는 방안. 시간은 가장 오래 걸리지만, 안전·소유권·차량 적합성에서 최고 수준을 달성합니다.", color:"var(--green)"}
+  };
+
+  // Weighted totals
+  const totals = {A:0, B:0, C:0};
+  optionScoring.forEach(o => { totals.A += o.A*o.W; totals.B += o.B*o.W; totals.C += o.C*o.W; });
+
+  let optHtml = `
+    <!-- Option A/B/C 설명 -->
+    <div class="grid-3" style="margin-bottom:16px">
+      ${['A','B','C'].map(k => `<div class="card" style="border-color:${optionDescs[k].color}33;border-left:4px solid ${optionDescs[k].color}">
+        <h3 style="color:${optionDescs[k].color};font-size:0.85rem">${optionDescs[k].name}</h3>
+        <div style="font-size:0.78rem;color:var(--muted);margin:8px 0">${optionDescs[k].desc}</div>
+        <div style="font-size:2rem;font-weight:800;color:${optionDescs[k].color}">${totals[k].toFixed(2)}<span style="font-size:0.75rem;color:var(--muted)"> / 5.00</span></div>
+      </div>`).join('')}
+    </div>
+
+    <!-- 차트 설명 -->
+    <div class="grid-2">
+      <div class="card">
+        <h3>Raw Score 비교 (기준별 원점수)</h3>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">
+          각 평가 기준에 대해 Option A/B/C에 1~5점 원점수를 부여한 결과입니다.
+          <strong>가중치를 적용하기 전</strong>의 순수 평가이므로, 각 기준에서 어떤 Option이 강한지 직관적으로 비교할 수 있습니다.
+        </div>
+        <div style="height:380px"><canvas id="ch-opt-raw"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>Weighted Score 비교 (가중 적용)</h3>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:10px">
+          Raw Score에 각 기준의 가중치(Weight)를 곱한 결과입니다.
+          <strong>중요도가 높은 기준일수록 최종 점수에 더 많이 반영</strong>됩니다.
+          레이더 차트에서 면적이 넓을수록 전체적으로 우수한 Option입니다.
+        </div>
+        <div style="height:380px"><canvas id="ch-opt-w"></canvas></div>
+      </div>
+    </div>
+
+    <!-- 상세 평가표 -->
+    <div class="card" style="margin-top:16px">
+      <h3>상세 평가표</h3>
+      <div style="font-size:0.75rem;color:var(--muted);margin-bottom:12px">
+        각 행의 <strong>기준명을 클릭</strong>하면 해당 기준의 상세 설명을 볼 수 있습니다.
+        Weight(가중치)는 프로젝트 우선순위에 따라 배분되었으며, Safety가 18%로 가장 높습니다.
+      </div>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr>
+            <th style="min-width:180px">평가 기준</th><th>가중치</th>
+            <th style="color:var(--red)">A 원점수</th><th style="color:var(--blue)">B 원점수</th><th style="color:var(--green)">C 원점수</th>
+            <th style="color:var(--red)">A 가중</th><th style="color:var(--blue)">B 가중</th><th style="color:var(--green)">C 가중</th>
+          </tr></thead>
+          <tbody id="tbl-opt"></tbody>
+        </table>
+      </div>
+    </div>
+    <!-- Criterion detail popup -->
+    <div id="criterion-detail" class="card" style="display:none;margin-top:16px;border-left:4px solid var(--accent2)">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <h3 id="crit-title" style="margin:0"></h3>
+        <button onclick="document.getElementById('criterion-detail').style.display='none'" style="background:none;border:1px solid var(--border);color:var(--muted);padding:4px 12px;border-radius:6px;cursor:pointer;font-size:0.75rem">닫기</button>
+      </div>
+      <div id="crit-body" style="margin-top:10px"></div>
+    </div>
+  `;
+  panel.innerHTML += optHtml;
+
+  const labels = optionScoring.map(o => o.Criterion);
+  new Chart(document.getElementById('ch-opt-raw'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        {label:'Option A', data:optionScoring.map(o=>o.A), backgroundColor:'rgba(239,68,68,0.7)', borderRadius:3},
+        {label:'Option B', data:optionScoring.map(o=>o.B), backgroundColor:'rgba(59,130,246,0.7)', borderRadius:3},
+        {label:'Option C', data:optionScoring.map(o=>o.C), backgroundColor:'rgba(34,197,94,0.7)', borderRadius:3}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      scales: { x:{max:5.5, title:{display:true, text:'원점수 (1=매우 낮음 ~ 5=매우 높음)', color:'#8b8fa3'}} },
+      plugins: { legend:{position:'top'} }
+    }
+  });
+
+  new Chart(document.getElementById('ch-opt-w'), {
+    type: 'radar',
+    data: {
+      labels: labels.map(l => l.length > 20 ? l.slice(0,18)+'…' : l),
+      datasets: [
+        {label:'Option A', data:optionScoring.map(o=>o.A*o.W), borderColor:'#ef4444', backgroundColor:'rgba(239,68,68,0.1)', pointRadius:3},
+        {label:'Option B', data:optionScoring.map(o=>o.B*o.W), borderColor:'#3b82f6', backgroundColor:'rgba(59,130,246,0.1)', pointRadius:3},
+        {label:'Option C', data:optionScoring.map(o=>o.C*o.W), borderColor:'#22c55e', backgroundColor:'rgba(34,197,94,0.1)', pointRadius:3}
+      ]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: { r: { beginAtZero:true, grid:{color:'#2a2d3a'}, angleLines:{color:'#2a2d3a'}, pointLabels:{font:{size:9}} } }
+    }
+  });
+
+  // Detail table with clickable criteria
+  const tblOpt = document.getElementById('tbl-opt');
+  optionScoring.forEach(o => {
+    const best = Math.max(o.A*o.W, o.B*o.W, o.C*o.W);
+    const mark = v => v===best ? 'font-weight:700;color:var(--green)' : '';
+    const cd = criterionDesc[o.Criterion] || {ko:'',desc:''};
+    tblOpt.innerHTML += `<tr>
+      <td><a class="co-link" onclick="showCriterion('${o.Criterion.replace(/'/g,"\\'")}')">${o.Criterion}<br><span style="font-size:0.65rem;color:var(--muted)">${cd.ko}</span></a></td>
+      <td>${(o.W*100).toFixed(0)}%</td>
+      <td>${o.A}</td><td>${o.B}</td><td>${o.C}</td>
+      <td style="${mark(o.A*o.W)}">${(o.A*o.W).toFixed(2)}</td>
+      <td style="${mark(o.B*o.W)}">${(o.B*o.W).toFixed(2)}</td>
+      <td style="${mark(o.C*o.W)}">${(o.C*o.W).toFixed(2)}</td>
+    </tr>`;
+  });
+
+  window.showCriterion = function(name) {
+    const cd = criterionDesc[name];
+    const o = optionScoring.find(x => x.Criterion === name);
+    if (!cd || !o) return;
+    const det = document.getElementById('criterion-detail');
+    det.style.display = 'block';
+    document.getElementById('crit-title').innerHTML = `${name} <span style="font-size:0.8rem;color:var(--muted)">(${cd.ko})</span>`;
+    document.getElementById('crit-body').innerHTML = `
+      <div style="font-size:0.82rem;margin-bottom:14px">${cd.desc}</div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:8px">가중치: <strong style="color:var(--text)">${(o.W*100).toFixed(0)}%</strong> — 이 기준이 전체 점수에서 차지하는 비중입니다.</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+        <div style="padding:12px;border-radius:8px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.2);text-align:center">
+          <div style="font-size:0.7rem;color:var(--red)">Option A (상용 도입)</div>
+          <div style="font-size:1.4rem;font-weight:700;color:var(--red)">${o.A}<span style="font-size:0.7rem;color:var(--muted)">/5</span></div>
+          <div style="font-size:0.7rem;color:var(--muted)">가중: ${(o.A*o.W).toFixed(2)}</div>
+        </div>
+        <div style="padding:12px;border-radius:8px;background:rgba(59,130,246,0.08);border:1px solid rgba(59,130,246,0.2);text-align:center">
+          <div style="font-size:0.7rem;color:var(--blue)">Option B (하이브리드)</div>
+          <div style="font-size:1.4rem;font-weight:700;color:var(--blue)">${o.B}<span style="font-size:0.7rem;color:var(--muted)">/5</span></div>
+          <div style="font-size:0.7rem;color:var(--muted)">가중: ${(o.B*o.W).toFixed(2)}</div>
+        </div>
+        <div style="padding:12px;border-radius:8px;background:rgba(34,197,94,0.08);border:1px solid rgba(34,197,94,0.2);text-align:center">
+          <div style="font-size:0.7rem;color:var(--green)">Option C (자체 구축)</div>
+          <div style="font-size:1.4rem;font-weight:700;color:var(--green)">${o.C}<span style="font-size:0.7rem;color:var(--muted)">/5</span></div>
+          <div style="font-size:0.7rem;color:var(--muted)">가중: ${(o.C*o.W).toFixed(2)}</div>
+        </div>
+      </div>
+      <div style="margin-top:10px;font-size:0.75rem;color:var(--muted)">
+        <strong>판단 근거:</strong> "${cd.ko}" 기준에서 원점수가 높을수록 해당 Option이 이 기준을 잘 충족합니다.
+        가중치 ${(o.W*100).toFixed(0)}%를 곱하면 전체 점수에 대한 실제 기여도가 됩니다.
+        ${o.A*o.W === Math.max(o.A*o.W,o.B*o.W,o.C*o.W) ? '<strong style="color:var(--red)">이 기준에서는 Option A가 가장 유리합니다.</strong>' :
+          o.B*o.W === Math.max(o.A*o.W,o.B*o.W,o.C*o.W) ? '<strong style="color:var(--blue)">이 기준에서는 Option B가 가장 유리합니다.</strong>' :
+          '<strong style="color:var(--green)">이 기준에서는 Option C가 가장 유리합니다.</strong>'}
+      </div>
+    `;
+    det.scrollIntoView({behavior:'smooth', block:'nearest'});
+  };
+})();
+
+// ============================================================
+// TAB 6: Pilot Prioritization
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-pilot');
+  panel.innerHTML = `
+    <div class="tab-storyline">
+      <span class="step-badge step-next">Step 5</span>
+      <strong>Pilot Prioritization</strong>은 7개 Pilot 후보를 Business value·Measurability·Safety·Integration feasibility·WP2 reusability·Sponsor readiness
+      6가지 기준으로 가중 평가하여 <strong>Wave 1(즉시 착수) → Wave 1.5 → Wave 2(후속)</strong>로 배치한 결과입니다.
+      <strong>Feature Catalog + cleanup(4.65점)</strong>이 최우선 Wave 1이며,
+      Non-safety personalization(4.15점)이 2순위입니다. 각 Pilot의 KPI to Prove와 PoC boundary를 확인하세요.
+    </div>
+    <div class="card" style="margin-bottom:16px">
+      <h3>Pilot 후보 가중 점수 랭킹</h3>
+      <div style="height:320px"><canvas id="ch-pilot"></canvas></div>
+    </div>
+    <div class="card">
+      <h3>상세 후보 목록</h3>
+      <div class="tbl-wrap">
+        <table>
+          <thead><tr><th>#</th><th>Pilot Candidate</th><th>Score</th><th>Wave</th><th>KPI to Prove</th><th>Linked D#</th></tr></thead>
+          <tbody id="tbl-pilot"></tbody>
+        </table>
+      </div>
+    </div>
+  `;
+
+  const sorted = [...pilots].sort((a,b) => b.score - a.score);
+  const waveColor = w => w==='Wave 1' ? 'rgba(34,197,94,0.8)' : w==='Wave 1.5' ? 'rgba(234,179,8,0.8)' : 'rgba(59,130,246,0.8)';
+
+  new Chart(document.getElementById('ch-pilot'), {
+    type: 'bar',
+    data: {
+      labels: sorted.map(p => p.name.length>40 ? p.name.slice(0,38)+'…' : p.name),
+      datasets: [{
+        data: sorted.map(p => p.score),
+        backgroundColor: sorted.map(p => waveColor(p.wave)),
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false, indexAxis:'y',
+      scales: { x:{min:3, max:5} },
+      plugins: { legend:{display:false} }
+    }
+  });
+
+  // Pilot detail descriptions
+  const pilotDescs = {
+    "Feature Catalog + cleanup automation": "모든 기능(Feature)을 카탈로그화하고, 만료된 기능 플래그를 자동으로 정리하는 파일럿. 기술부채 방지와 추적성 확보가 목표입니다.",
+    "Non-safety personalization + profile gating": "안전과 무관한 개인화 기능(시트 세팅, UI 테마 등)을 사용자 프로파일 기반으로 제어하는 파일럿. Safety path를 건드리지 않아 리스크가 낮습니다.",
+    "FoD entitlement-to-activation flow": "유료 기능(FoD) 구매→권한 부여→차량 활성화까지의 전체 흐름을 구현하는 파일럿. BMW ConnectedDrive 모델 참조.",
+    "Regional compliance feature gating": "지역별 규제(유럽/중국/미국)에 따라 기능을 자동으로 켜고 끄는 파일럿. 감사 추적과 승인 경로 설계가 핵심.",
+    "OTA staged rollout with guardrail": "소수 차량→중간→전체로 단계적 배포하며, 이상 감지 시 자동 중단하는 파일럿. 배포 안전성 확보.",
+    "Supplier SDK conformance gate": "협력사가 제공하는 SDK가 표준을 준수하는지 자동 검증하는 파일럿. 1~2개 협력사, 하나의 인터페이스로 시작.",
+    "Kill-switch ready operational flag": "긴급 상황 시 특정 기능을 즉시 비활성화할 수 있는 킬스위치 파일럿. 비안전 운영 기능부터 시작."
+  };
+
+  const tblP = document.getElementById('tbl-pilot');
+  sorted.forEach((p, i) => {
+    const wBadge = p.wave==='Wave 1' ? 'badge-green' : p.wave==='Wave 1.5' ? 'badge-yellow' : 'badge-blue';
+    const desc = pilotDescs[p.name] || '';
+    const linkedDs = p.d.split(',').map(d => `<a class="co-link" onclick="goTab('exec')" style="margin-right:4px">${d.trim()}</a>`).join('');
+    tblP.innerHTML += `<tr style="cursor:pointer" onclick="this.nextElementSibling.style.display=this.nextElementSibling.style.display==='none'?'table-row':'none'">
+      <td>${i+1}</td>
+      <td style="white-space:normal"><strong>${p.name}</strong></td>
+      <td><strong>${p.score.toFixed(2)}</strong></td>
+      <td><span class="badge ${wBadge}">${p.wave}</span></td>
+      <td style="white-space:normal;font-size:0.72rem">${p.kpi}</td>
+      <td>${linkedDs}</td>
+    </tr>
+    <tr style="display:none;background:rgba(99,102,241,0.04)">
+      <td colspan="6" style="white-space:normal;padding:12px;font-size:0.78rem;border-left:3px solid var(--accent2)">
+        ${desc}<br><span style="color:var(--muted);font-size:0.72rem">연결된 Dimension: ${p.d} | 증명 KPI: ${p.kpi}</span>
+      </td>
+    </tr>`;
+  });
+})();
+
+// ============================================================
+// TAB 7: Roadmap
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-roadmap');
+
+  const rdStory = document.createElement('div');
+  rdStory.className = 'tab-storyline';
+  rdStory.innerHTML = `<span class="step-badge step-next">Step 5</span>
+    <strong>Roadmap</strong>은 벤치마킹 결과를 바탕으로 HMG가 실행해야 할 <strong>13개 전환 과제</strong>를
+    <strong>Quick(2026년 내) → Mid(2027~2028) → Long(2029~)</strong> 3단계로 배치한 실행 계획입니다.
+    각 과제는 4-Plane(Governance·Quality·Vehicle·Control) 중 하나에 매핑되며,
+    <strong>Quick phase</strong>에서는 RACI 설계·용어 표준화·가드레일 지표 등 거버넌스 기반을 먼저 깔고,
+    <strong>Mid phase</strong>에서 Control Plane PoC·Vehicle SDK·Safety Rule Engine을 구축합니다.`;
+  panel.appendChild(rdStory);
+
+  const phases = ['Quick','Mid','Long'];
+  const phaseColors = {Quick:'var(--green)', Mid:'var(--blue)', Long:'var(--purple)'};
+  const planeIcons = {Governance:'🏛️', Quality:'✅', Vehicle:'🚗', Control:'🎛️', '전체':'🌐'};
+
+  let html = '<div class="card" style="margin-bottom:16px"><h3>전환 과제 분포</h3><div style="height:260px"><canvas id="ch-road"></canvas></div></div>';
+  html += '<div class="card"><h3>Roadmap 상세</h3><div class="tbl-wrap"><table>';
+  html += '<thead><tr><th>Phase</th><th>4-Plane</th><th>전환 과제</th><th>일정</th><th>Status</th></tr></thead><tbody>';
+  roadmap.forEach(r => {
+    const pColor = phaseColors[r.phase] || 'var(--muted)';
+    const sBadge = r.status === 'Not Started' ? 'badge-muted' : 'badge-yellow';
+    html += `<tr>
+      <td><span style="color:${pColor};font-weight:700">${r.phase}</span></td>
+      <td>${planeIcons[r.plane]||''} ${r.plane}</td>
+      <td style="white-space:normal">${r.task}</td>
+      <td>${r.period}</td>
+      <td><span class="badge ${sBadge}">${r.status}</span></td>
+    </tr>`;
+  });
+  html += '</tbody></table></div></div>';
+  panel.innerHTML = html;
+
+  // Stacked bar: phase × plane
+  const planes = ['Governance','Quality','Vehicle','Control','전체'];
+  const pColors = ['rgba(99,102,241,0.7)','rgba(34,197,94,0.7)','rgba(249,115,22,0.7)','rgba(34,211,238,0.7)','rgba(168,85,247,0.7)'];
+  const datasets = planes.map((pl, i) => ({
+    label: pl,
+    data: phases.map(ph => roadmap.filter(r => r.phase===ph && r.plane===pl).length),
+    backgroundColor: pColors[i],
+    borderRadius: 4
+  }));
+
+  new Chart(document.getElementById('ch-road'), {
+    type: 'bar',
+    data: { labels: phases.map(p => p + ' phase'), datasets },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: { x:{stacked:true}, y:{stacked:true, beginAtZero:true, ticks:{stepSize:1}} },
+      plugins: { legend:{position:'top'} }
+    }
+  });
+})();
+
+// ============================================================
+// TAB 8: KPI Dictionary
+// ============================================================
+(function() {
+  const panel = document.getElementById('panel-kpi');
+  let html = `
+    <div class="tab-storyline">
+      <span class="step-badge step-next">Step 5</span>
+      <strong>KPI Dictionary</strong>는 FF 플랫폼 도입 후 <strong>22개 핵심 성과 지표</strong>를 정의한 사전입니다.
+      Governance(승인 리드타임, dead flag ratio)·Architecture(P95 평가 지연, 캐시 적중률)·Quality(롤아웃 성공률, 중단 응답시간)·
+      Safety(FTTI, 감사 증빙 시간)·Business(FoD 활성화율, 온보딩 리드타임) 등 6개 레이어에 걸쳐 있습니다.
+      각 KPI는 D1~D7 Dimension에 매핑되어 있어, <strong>벤치마킹 결과와 Pilot 측정 지표가 직접 연결</strong>됩니다.
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>KPI Layer별 분포</h3>
+        <div style="height:280px"><canvas id="ch-kpi-layer"></canvas></div>
+      </div>
+      <div class="card">
+        <h3>총 22개 KPI 요약</h3>
+        <div class="tbl-wrap">
+          <table>
+            <thead><tr><th>ID Range</th><th>Layer</th><th>Count</th><th>D#</th><th>Examples</th></tr></thead>
+            <tbody id="tbl-kpi"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>D# 별 KPI 매핑</h3>
+      <div style="height:280px"><canvas id="ch-kpi-d"></canvas></div>
+    </div>
+  `;
+  panel.innerHTML = html;
+
+  const layerColors = ['rgba(99,102,241,0.7)','rgba(34,211,238,0.7)','rgba(34,197,94,0.7)','rgba(239,68,68,0.7)','rgba(234,179,8,0.7)','rgba(168,85,247,0.7)'];
+  new Chart(document.getElementById('ch-kpi-layer'), {
+    type: 'doughnut',
+    data: {
+      labels: kpiSummary.map(k => k.layer),
+      datasets: [{ data: kpiSummary.map(k => k.count), backgroundColor: layerColors, borderWidth:0 }]
+    },
+    options: { responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right'}} }
+  });
+
+  const tblKpi = document.getElementById('tbl-kpi');
+  kpiSummary.forEach(k => {
+    tblKpi.innerHTML += `<tr><td>${k.id}</td><td>${k.layer}</td><td><strong>${k.count}</strong></td><td>${k.dims}</td><td style="white-space:normal;font-size:0.72rem">${k.examples}</td></tr>`;
+  });
+
+  // KPI by D#
+  const dKpiCount = {D1:5,D2:5,D3:3,D4:4,D5:5,D6:2,D7:3};
+  new Chart(document.getElementById('ch-kpi-d'), {
+    type: 'bar',
+    data: {
+      labels: Object.keys(dKpiCount),
+      datasets: [{
+        label: 'KPI count',
+        data: Object.values(dKpiCount),
+        backgroundColor: 'rgba(99,102,241,0.7)',
+        borderRadius: 6
+      }]
+    },
+    options: {
+      responsive:true, maintainAspectRatio:false,
+      scales: { y:{beginAtZero:true, ticks:{stepSize:1}} },
+      plugins: { legend:{display:false} }
+    }
+  });
+})();
+
+// ============================================================
+// AI Chat Agent
+// ============================================================
+function toggleChat() {
+  document.getElementById('chatPanel').classList.toggle('open');
+  if (document.getElementById('chatPanel').classList.contains('open')) {
+    document.getElementById('chatInput').focus();
+  }
+}
+
+function sendChat() {
+  const input = document.getElementById('chatInput');
+  const q = input.value.trim();
+  if (!q) return;
+  const body = document.getElementById('chatBody');
+  body.innerHTML += `<div class="chat-msg user">${q}</div>`;
+  input.value = '';
+  body.innerHTML += `<div class="chat-msg ai" id="typing" style="color:var(--muted)">답변 생성 중...</div>`;
+  body.scrollTop = body.scrollHeight;
+  setTimeout(() => {
+    const answer = generateAnswer(q);
+    document.getElementById('typing').outerHTML = `<div class="chat-msg ai">${answer}</div>`;
+    body.scrollTop = body.scrollHeight;
+  }, 300);
+}
+
+function generateAnswer(q) {
+  const ql = q.toLowerCase();
+  const rules = [
+    // ---- 인사·자기소개 ----
+    {match: w => /이름|누구|뭐야|자기소개|소개/.test(w),
+     answer: `저는 <strong>무투스봇</strong>입니다! WP1 핵심기술 및 벤치마킹 프로젝트의 전담 어시스턴트예요. 이 대시보드에 담긴 29개 기업 조사 결과, Option 평가, Pilot 선정, 로드맵 등 모든 내용에 대해 답변할 수 있습니다. 편하게 물어보세요!`},
+    {match: w => /안녕|하이|hello|hi |반가/.test(w),
+     answer: `안녕하세요! 무투스봇입니다. WP1 벤치마킹에 대해 궁금한 게 있으면 뭐든 물어보세요.`},
+    {match: w => /고마|감사|땡큐|thank/.test(w),
+     answer: `도움이 되어 기쁩니다! 추가로 궁금한 점이 있으면 언제든 물어보세요.`},
+
+    // ---- 프로젝트 개요 ----
+    {match: w => /프로젝트|wp1|뭐하는|뭘 하|목적|목표|개요/.test(w),
+     answer: `<strong>WP1 프로젝트 개요:</strong><br><br>
+      차량 소프트웨어의 기능을 원격으로 켜고 끄는 <strong>Feature-Flag 플랫폼</strong>을 도입하기 위한 벤치마킹 프로젝트입니다.<br><br>
+      <strong>5단계 파이프라인:</strong><br>
+      ① Baseline(내부 현황 파악) → ② Comparison Design(D1~D7 비교 축 설계) → ③ Desk Research(29개사 문헌 조사) → ④ Field Validation(7개사 현지 방문) → ⑤ Direction Pack(옵션·파일럿·로드맵 도출)<br><br>
+      현재 Step 1~3은 완료, <strong>Step 4(현지 방문 검증)가 진행 중</strong>입니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('exec')">→ Executive Overview 보기</a>`},
+
+    // ---- Feature Flag 개념 ----
+    {match: w => /feature.?flag|ff란|ff가 뭐|피처플래그|피처 플래그|기능 플래그/.test(w),
+     answer: `<strong>Feature Flag(기능 플래그)란?</strong><br><br>
+      소프트웨어에 코드를 미리 배포해 두고, <strong>별도의 스위치로 기능을 켜거나 끄는 기술</strong>입니다.<br><br>
+      <strong>자동차에서의 의미:</strong><br>
+      • 소프트웨어 "배포(deploy)"와 "기능 출시(release)"를 분리할 수 있음<br>
+      • OTA 업데이트 없이도 원격으로 특정 기능을 활성화/비활성화<br>
+      • 일부 차량에만 먼저 배포(카나리 배포)하여 안전성 확인 후 전체 확대<br>
+      • 유료 기능(FoD) 잠금/해제, 지역별 규제 대응, 긴급 킬스위치 등에 활용<br><br>
+      Tesla·BMW·Mercedes 등이 이미 유사한 체계를 운영 중이며, 이 프로젝트는 이들을 벤치마킹하여 최적 플랫폼을 설계하는 것입니다.`},
+
+    // ---- 왜 현지확인이 필요한가 ----
+    {match: w => /왜.?현지|현지.?왜|현지.?필요|방문.?이유|desk.?부족|안 가면|직접.?가/.test(w),
+     answer: `<strong>현지 방문이 필요한 이유:</strong><br><br>
+      Desk Research(Step 3)에서 공개 자료·특허·기술 문서로 파악한 내용에는 <strong>구조적 한계</strong>가 있습니다:<br><br>
+      <strong>① 비공개 정보:</strong> Safety sign-off 내부 워크플로우, RBAC 권한 모델, 긴급 킬스위치 절차 등은 공개 자료에 없음<br>
+      <strong>② 실제 vs 공식:</strong> 공식 발표와 현장 운영 실태가 다를 수 있음(예: cleanup 정책이 문서엔 있지만 실제론 미시행)<br>
+      <strong>③ 검증 필요:</strong> 14개 Validation Point 중 12개가 "Desk에서는 확인 불가, 현지 인터뷰로만 닫을 수 있는" 항목<br>
+      <strong>④ 신뢰도:</strong> 현지 확인 없는 권고안은 가설에 불과 → Step 5 방향성의 품질이 VP closure rate에 직결<br><br>
+      예시: Mercedes-Benz의 DRIVE PILOT safety sign-off는 공개 자료에서 "규제 승인 후 OTA"만 확인되지만, <strong>내부 몇 단계, 누가 승인하는지, 어떤 문서가 필요한지</strong>는 Stuttgart 방문에서만 파악 가능합니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('validation')">→ Validation 탭에서 검증 항목 보기</a>`},
+
+    // ---- Option scoring ----
+    {match: w => /option|옵션/.test(w),
+     answer: `<strong>Option A/B/C 가중 평가 결과:</strong><br><br>
+      • <strong>Option C(자체 구축)</strong>: 3.69점 — Safety(0.90)·ownership(0.75)·Vehicle runtime(0.70) 최고. 장기적 완전 통제권 확보.<br>
+      • <strong>Option B(하이브리드)</strong>: 3.65점 — Safety·ownership 높으면서 Time-to-value도 양호한 균형형.<br>
+      • <strong>Option A(상용 도입)</strong>: 2.83점 — 도입 속도(0.50) 최고이나 Safety(0.36)·ownership(0.30)이 낮아 차량 부적합.<br><br>
+      <em>Safety-critical 환경에서는 C가 최적이나, 빠른 pilot이 필요하면 B로 시작하는 전략도 유효합니다.</em>
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('option')">→ Option Scoring 탭 상세 보기</a>`},
+
+    // ---- Mercedes vs BMW ----
+    {match: w => (/mercedes|벤츠|mb/.test(w) && /bmw|비교|차이|vs/.test(w)),
+     answer: `<strong>Mercedes-Benz vs BMW 비교:</strong><br><br>
+      <strong>Mercedes:</strong> Safety-gated entitlement 모델. 명시적 FF 없이 아키텍처(MB.OS 4도메인)로 deploy/release 분리. 규제 승인이 OTA 선행 게이트.<br><br>
+      <strong>BMW:</strong> Activation token/certificate 기반 FoD. ConnectedDrive Store→VIN 매핑→차량 활성화. 듀얼 클라우드(AWS+Azure) 1,300+ 마이크로서비스.<br><br>
+      <strong>핵심 차이:</strong> Mercedes는 '안전 우선 보수형', BMW는 '구독 비즈니스 우선'(heated seat 실패→SW 기능으로 재정의).
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','all')">→ Comparison Matrix 기업별 상세</a>`},
+
+    // ---- Pilot ----
+    {match: w => /pilot|파일럿|wave|후보|우선순위/.test(w),
+     answer: `<strong>Pilot 우선순위:</strong><br><br>
+      <strong>Wave 1 (즉시 착수):</strong><br>
+      1. Feature Catalog + cleanup (4.65점) — 기능 카탈로그와 만료·정리 자동화<br>
+      2. Non-safety personalization + profile gating (4.15점) — 개인화 기능 프로파일 제어<br><br>
+      <strong>Wave 1.5:</strong> Regional compliance gating (3.70), Supplier SDK conformance (3.65)<br>
+      <strong>Wave 2:</strong> FoD entitlement flow (3.80), OTA staged rollout (3.65), Kill-switch flag (3.55)<br><br>
+      선정 기준: 사업가치·측정가능성·안전성·통합난이도·WP2 재사용성·스폰서 준비도 6개 가중 평가
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('pilot')">→ Pilot 탭 상세</a>`},
+
+    // ---- Step 4 / Validation ----
+    {match: w => /step.?4|validation|검증|vp/.test(w),
+     answer: `<strong>Step 4 Field Validation:</strong><br><br>
+      14개 Validation Point 중 <strong>12개 검증 대기</strong>, 2개 Desk only.<br><br>
+      <strong>방문 도시·기업:</strong> Stuttgart(Mercedes, Vector), München(BMW), Berlin(MBition), Göteborg(Coretura), Oslo(FINN, Unleash)<br><br>
+      <strong>검증 핵심:</strong> Safety sign-off workflow, rollback/staged rollout, audit retention, RBAC, lifecycle cleanup 등. VP closure rate가 Step 5 품질에 직결.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('validation')">→ Validation 탭</a>`},
+
+    // ---- 현지/방문 (not why) ----
+    {match: w => /현지|방문|출장/.test(w) && !/왜/.test(w),
+     answer: `<strong>현지 방문 계획:</strong><br><br>
+      <strong>7개 기업, 5개 도시:</strong><br>
+      • Stuttgart — Mercedes-Benz Group, Vector Informatik<br>
+      • München — BMW Group<br>
+      • Berlin — MBition (Mercedes SW 자회사)<br>
+      • Göteborg — Coretura (Daimler Truck+Volvo JV)<br>
+      • Oslo — FINN.no (10년+ FF 운영), Unleash (FF 전문 플랫폼)<br><br>
+      각 기업별 Baseline 테마(4개)·Validation 포인트(3~4개)·인터뷰 질문(6개)이 준비되어 있습니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','field')">→ 현지 방문 기업 필터 보기</a>`},
+
+    // ---- Roadmap ----
+    {match: w => /로드맵|roadmap|quick|mid|long|과제/.test(w),
+     answer: `<strong>전환 로드맵 3단계 (13개 과제):</strong><br><br>
+      <strong>Quick (2026년 내, 4개):</strong> RACI 설계, 용어 표준화, 가드레일 지표, FTTI/MTTR 목표 — 거버넌스 기반 구축<br>
+      <strong>Mid (2027~28, 5개):</strong> Control Plane PoC, Vehicle SDK, CI/CD 연동, 플랫폼팀, Safety Rule Engine — 핵심 PoC<br>
+      <strong>Long (2029~, 4개):</strong> 전사 롤아웃, FoD 연동, 자동 Clean-up, Progressive Loop — 전사 확산<br><br>
+      4-Plane(Governance·Quality·Vehicle·Control) 전체에 걸쳐 배분.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('roadmap')">→ Roadmap 탭</a>`},
+
+    // ---- D1~D7 ----
+    {match: w => /d1|d2|d3|d4|d5|d6|d7|dimension|프레임워크|7개.?축/.test(w),
+     answer: `<strong>D1~D7 비교 프레임워크:</strong><br><br>
+      • <strong>D1 아키텍처</strong> — 21사 커버. 차량·클라우드 평가 위치, 오프라인 경계<br>
+      • <strong>D2 배포전략</strong> — 19사. Deploy≠Release, guardrail/abort rule<br>
+      • <strong>D3 거버넌스</strong> — 12사. 승인·감사·권한 체계<br>
+      • <strong>D4 생애주기</strong> — 6사. 카탈로그·만료·정리 규율<br>
+      • <strong>D5 안전</strong> — 11사. Safety gate·kill-switch·safe-state<br>
+      • <strong>D6 수익화</strong> — 4사. 유료기능(FoD)·권한·과금<br>
+      • <strong>D7 운영모델</strong> — 13사. 플랫폼팀·도입지원·KPI 오너<br><br>
+      <a style="color:var(--accent2);cursor:pointer" onclick="goTab('exec')">→ Dimension Watchlist 보기</a>`},
+
+    // ---- KPI ----
+    {match: w => /kpi|지표|성과|측정/.test(w),
+     answer: `<strong>22개 KPI 체계:</strong><br><br>
+      • Governance (6개): 승인 리드타임, dead flag ratio, cleanup cycle 등<br>
+      • Architecture (4개): 정책 전파 지연, P95 평가 지연, 캐시 적중률 등<br>
+      • Quality (4개): SDK 적합률, 품질 게이트 통과율, 롤아웃 성공률 등<br>
+      • Safety (2개): FTTI/kill-switch 응답, 감사 증빙 수집 시간<br>
+      • Business (6개): FoD 활성화율, 온보딩 리드타임, 사고 비용 회피 등<br><br>
+      <a style="color:var(--accent2);cursor:pointer" onclick="goTab('kpi')">→ KPI Dictionary 탭</a>`},
+
+    // ---- Step 1/2/3/5 ----
+    {match: w => /step.?1|baseline|기준선/.test(w),
+     answer: `<strong>Step 1 — Baseline (완료):</strong><br>내부 현황을 기준선으로 기록하는 단계입니다. 현재 시스템·조직·프로세스를 파악하고, 입력 필드 누락이 많으면 Step 5 GAP 신뢰도가 떨어지므로 기준선 확보가 중요합니다.<br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('exec')">→ Executive Overview</a>`},
+    {match: w => /step.?2|comparison.?design|비교.?설계/.test(w),
+     answer: `<strong>Step 2 — Comparison Design (완료):</strong><br>D1~D7 프레임워크를 설계하고, 29개 기업 × 7개 축의 비교 매트릭스를 구성한 단계입니다. Pain Point를 매핑하고 우선 조사군을 확정했습니다.<br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison')">→ Comparison Matrix</a>`},
+    {match: w => /step.?3|desk.?research|문헌|조사/.test(w),
+     answer: `<strong>Step 3 — Desk Research (완료):</strong><br>29개 기업의 공개 자료·특허·기술 문서를 체계적으로 분석했습니다. 12개 Evidence Pack(L2~L4 수준)을 구축하고, 기업별 Research Pack을 작성했습니다. 10개 기업은 상세 조사 보고서(30~45페이지)가 완성되어 있습니다.<br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison')">→ 기업별 조사 보기</a>`},
+    {match: w => /step.?5|direction|방향성/.test(w),
+     answer: `<strong>Step 5 — Direction Pack (진행 예정):</strong><br>Step 4 검증 결과를 바탕으로 최종 산출물을 도출합니다:<br>• Option A/B/C 평가 및 추천<br>• GAP Matrix 분석<br>• Blueprint(4-Plane 설계)<br>• Pilot 후보 선정 및 우선순위<br>• Quick/Mid/Long 로드맵<br>• KPI 체계 및 Value Case<br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('option')">→ Option Scoring 보기</a>`},
+
+    // ---- 29개사 / 기업 목록 ----
+    {match: w => /29|기업|벤치마킹|몇.?개|목록|리스트|어디.?조사/.test(w),
+     answer: `<strong>벤치마킹 29개 기업:</strong><br><br>
+      • <strong>OEM 8사:</strong> Mercedes-Benz, BMW, Tesla, VW, BYD, Volvo, Rivian/Ford, NIO/XPENG<br>
+      • <strong>FF Platform 5사:</strong> Unleash, FINN.no, LaunchDarkly, Flagsmith, ConfigCat<br>
+      • <strong>Automotive Tech 4사:</strong> Vector, Coretura, AVL, RemotiveLabs<br>
+      • <strong>Tech Giant 3사:</strong> Netflix, Spotify, Delivery Hero<br>
+      • <strong>DevOps 3사:</strong> GitLab, Harness, Dynatrace<br>
+      • <strong>기타 6사:</strong> LG전자, Kakao, Klarna, Visa, 이클립스 재단, FEV.io<br><br>
+      이 중 <strong>7개사를 현지 방문</strong>(Stuttgart, München, Berlin, Göteborg, Oslo)합니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','all')">→ 29개사 보기</a>`},
+
+    // ---- 4-Plane ----
+    {match: w => /4.?plane|plane|거버넌스.?플레인|control.?plane|vehicle.?plane|quality.?plane/.test(w),
+     answer: `<strong>4-Plane 아키텍처 프레임워크:</strong><br><br>
+      FF 플랫폼을 4개 면(Plane)으로 설계합니다:<br>
+      • <strong>Governance Plane</strong> — 승인·RACI·감사·정책 관리<br>
+      • <strong>Control Plane</strong> — 정책 엔진·RBAC·Admin Console<br>
+      • <strong>Vehicle Plane</strong> — 런타임 평가기·로컬 캐시·오프라인·SDK<br>
+      • <strong>Quality Plane</strong> — CI/CD 연동·가드레일·롤아웃 자동화<br><br>
+      로드맵의 13개 과제가 이 4-Plane에 걸쳐 배분되어 있습니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('roadmap')">→ Roadmap에서 Plane별 보기</a>`},
+
+    // ---- FoD ----
+    {match: w => /fod|features?.?on.?demand|유료.?기능|구독|수익화|monetiz/.test(w),
+     answer: `<strong>FoD (Features on Demand)란?</strong><br><br>
+      차량 출하 시 하드웨어를 미리 설치하고, <strong>소프트웨어 잠금/해제로 기능을 활성화하는 비즈니스 모델</strong>입니다.<br><br>
+      <strong>벤치마킹 사례:</strong><br>
+      • <strong>BMW:</strong> ConnectedDrive Upgrade — 360° 카메라, Driving Assistant Pro 등 월/연/평생 구독 (heated seat 실패→SW 기능으로 전환)<br>
+      • <strong>Mercedes:</strong> Digital Extras — Acceleration Increase $60/월~$2,950, DRIVE PILOT $2,500/년 (2022년 €10억+, 2025년 €20억+ 목표)<br>
+      • <strong>Rivian:</strong> Connect+ $14.99/월 + Autonomy+ $49.99/월<br><br>
+      FF 플랫폼은 FoD의 기술적 기반이 됩니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','all')">→ 기업별 FoD 전략 보기</a>`},
+
+    // ---- OTA / 킬스위치 ----
+    {match: w => /ota|킬.?스위치|kill.?switch|롤백|rollback|배포/.test(w),
+     answer: `<strong>OTA 및 Kill-switch 벤치마킹:</strong><br><br>
+      • <strong>Tesla:</strong> OTA+FF 카나리 배포, Shadow Mode, Fleet 관리, kill-switch — closed-loop rollout의 핵심 벤치마크<br>
+      • <strong>Rivian:</strong> 5-Wave 플릿 플래깅, 5영업일 98-99% 도달, NHTSA 24V-827에서 "활성화→차단→패치→재활성화" 킬스위치 입증<br>
+      • <strong>Ford:</strong> A/B 파티셔닝으로 무중단 OTA, 실패 시 자동 폴백<br>
+      • <strong>Volvo:</strong> 실패 등급화(Cancelled→Failed→Critical Failure, 주행 금지)<br><br>
+      <a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','OEM')">→ OEM 벤치마킹 보기</a>`},
+
+    // ---- Safety / 안전 ----
+    {match: w => /안전|safety|asil|iso.?26262/.test(w),
+     answer: `<strong>Safety 관련 벤치마킹:</strong><br><br>
+      • <strong>Mercedes:</strong> DRIVE PILOT L3 — 규제 기관(KBA/NHTSA) 승인이 OTA 배포의 선행 게이트. 학제적 팀(기술/법무/윤리/인증)이 교통법규→SW 변환<br>
+      • <strong>BMW:</strong> QNX RTOS + Hypervisor로 safety-critical/infotainment 격리. ADAS FoD on/off 시 별도 safety case 관리<br>
+      • <strong>Coretura:</strong> Hypervisor 기반 mixed-criticality(AUTOSAR+Linux+Android), ISO 26262/21434 정렬<br>
+      • <strong>Vector:</strong> MICROSAR Safe ASIL D 인증, Flash Bootloader CRC/서명 검증<br><br>
+      Option Scoring에서 Safety/control-path fitness가 가중치 18%로 최고 비중입니다.
+      <br><br><a style="color:var(--accent2);cursor:pointer" onclick="goTab('option')">→ Safety 기준 Option 비교</a>`},
+
+    // ---- Tesla ----
+    {match: w => /tesla|테슬라/.test(w),
+     answer: () => { const idx = allCompanies.findIndex(c=>c.co==='Tesla'); const c = allCompanies[idx];
+      return `<strong>Tesla (Core OEM — Desk 심층)</strong><br><br>
+      ${c.focus}<br><br>
+      <strong>Step 5 활용:</strong> ${c.step5}<br>
+      <strong>Coverage:</strong> D1~D7 전 영역 심층 분석 (현지 방문 없이 Desk 기반)<br>
+      <strong>적용성:</strong> Direct benchmark<br><br>
+      <a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','all');setTimeout(()=>showDetail(${idx}),300)">→ Tesla 상세 보기</a>`; }},
+  ];
+
+  // Company name matching (generic)
+  const companyMatch = () => {
+    const companies = allCompanies;
+    for (const c of companies) {
+      const names = [c.co.toLowerCase(), c.co.split(' ')[0].toLowerCase(), c.co.split('/')[0].toLowerCase()];
+      if (c.co === 'FINN.no') names.push('finn');
+      if (c.co.includes('Rivian')) names.push('rivian','ford');
+      if (c.co.includes('BYD')) names.push('byd','nio','xpeng','니오','샤오펑');
+      if (c.co === 'Volkswagen') names.push('vw','폭스바겐','카리아드','cariad');
+      if (c.co === 'Mercedes-Benz Group') names.push('메르세데스','벤츠','mb','mbition');
+      if (c.co === 'BMW') names.push('비엠더블유');
+      if (names.some(n => n.length > 1 && ql.includes(n))) {
+        const rp = researchPacks[c.co];
+        const idx = companies.indexOf(c);
+        return `<strong>${c.co} (${c.role})</strong><br><br>
+          ${rp ? rp.summary : c.focus}<br><br>
+          <strong>Coverage:</strong> ${Object.entries(c.dims).filter(([k,v])=>v!=='-').map(([k,v])=>`${k}:${v}`).join(', ')}<br>
+          <strong>근거 수준:</strong> ${c.evidence}${c.visit ? ' (📍 '+c.visit+' 방문)' : ''}<br>
+          <strong>적용성:</strong> ${c.applicability}<br><br>
+          <a style="color:var(--accent2);cursor:pointer" onclick="goTab('comparison','all');setTimeout(()=>showDetail(${idx}),300)">→ ${c.co} 상세 조사 결과 보기</a>`;
+      }
+    }
+    return null;
+  };
+
+  // Try rules first
+  for (const r of rules) {
+    if (r.match(ql)) {
+      return typeof r.answer === 'function' ? r.answer() : r.answer;
+    }
+  }
+
+  // Try company match
+  const cm = companyMatch();
+  if (cm) return cm;
+
+  // Fallback — friendly
+  return `좋은 질문이에요! 아직 정확히 매칭되는 답을 찾지 못했지만, 이런 주제로 물어보시면 바로 답해드릴 수 있어요:<br><br>
+    • <strong>"이 프로젝트가 뭐야?"</strong> — 프로젝트 개요<br>
+    • <strong>"Feature Flag이 뭐야?"</strong> — 개념 설명<br>
+    • <strong>"왜 현지에 가야 해?"</strong> — 현지 확인 이유<br>
+    • <strong>"BMW 분석 결과 알려줘"</strong> — 기업별 상세<br>
+    • <strong>"Option C가 왜 1등?"</strong> — 옵션 비교<br>
+    • <strong>"Pilot 후보가 뭐야?"</strong> — 파일럿 선정<br>
+    • <strong>"로드맵 알려줘"</strong> — 실행 계획<br>
+    • <strong>"OTA 킬스위치란?"</strong> — 기술 개념<br>
+    • <strong>"FoD가 뭐야?"</strong> — 유료 기능 모델<br><br>
+    <em>기업 이름(예: Tesla, Unleash, VW)을 직접 말씀하셔도 됩니다!</em>`;
+}
+
+</script>
+</body>
+</html>
